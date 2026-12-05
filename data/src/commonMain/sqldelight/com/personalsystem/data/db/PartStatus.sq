@@ -1,0 +1,15 @@
+CREATE TABLE part_status (
+    timetable_id TEXT NOT NULL,
+    week_index INTEGER NOT NULL,
+    part TEXT NOT NULL,
+    status TEXT NOT NULL,
+    PRIMARY KEY (timetable_id, week_index, part),
+    CHECK (part IN ('THEORY', 'PRACTICAL', 'RESEARCH')),
+    CHECK (status IN ('TODO', 'IN_PROGRESS', 'DONE'))
+);
+
+set:
+INSERT OR REPLACE INTO part_status (timetable_id, week_index, part, status) VALUES ?;
+
+selectForTimetable:
+SELECT * FROM part_status WHERE timetable_id = ?;

@@ -1,0 +1,20 @@
+CREATE TABLE session (
+    id TEXT NOT NULL PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER
+);
+
+CREATE INDEX session_task_id ON session(task_id);
+
+insert:
+INSERT INTO session (id, task_id, started_at, ended_at) VALUES ?;
+
+selectForTask:
+SELECT * FROM session WHERE task_id = ? ORDER BY started_at;
+
+end:
+UPDATE session SET ended_at = :endedAt WHERE id = :id AND ended_at IS NULL;
+
+delete:
+DELETE FROM session WHERE id = ?;
