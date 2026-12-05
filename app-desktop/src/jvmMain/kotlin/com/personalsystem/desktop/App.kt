@@ -50,7 +50,19 @@ fun App() {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (selected) {
                     0 -> TodayScreen(progress)
-                    1 -> TodoScreen()
+                    1 -> TodoScreen(
+                        quests = store.quests,
+                        timetableTitles = TimetableRegistry.all.associate { it.id to it.title },
+                        today = java.time.LocalDate.now().toEpochDay(),
+                        now = System.currentTimeMillis(),
+                        // Temporary, until the form in step 4: adds a test quest so you can see the list work.
+                        onNewQuest = {
+                            store.create(
+                                "Test quest ${store.quests.size + 1}", com.personalsystem.core.TaskLink.Standalone, 25,
+                                null, com.personalsystem.core.Priority.MEDIUM, com.personalsystem.core.Repeat.NONE, "",
+                            )
+                        },
+                    )
                     2 -> TimetableScreen(TimetableRegistry.all, progress)
                     3 -> TimerScreen()
                     else -> SelfDevScreen()
