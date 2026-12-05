@@ -43,7 +43,8 @@ fun App() {
     GameTheme {
         var selected by remember { mutableIntStateOf(0) }
         // Phase 0 keeps progress in memory. Phase 1 stores it in SQLite so it survives restarts.
-        val progress = remember { Progress() }
+        val store = remember { QuestStore.open() }
+        val progress = store.progress
         Column(Modifier.fillMaxSize().dottedPaper()) {
             GameTopBar(sections, selected, { selected = it }, streakDays = 0, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
