@@ -56,12 +56,13 @@ fun App() {
                         today = java.time.LocalDate.now().toEpochDay(),
                         now = System.currentTimeMillis(),
                         // Temporary, until the form in step 4: adds a test quest so you can see the list work.
-                        onNewQuest = {
-                            store.create(
-                                "Test quest ${store.quests.size + 1}", com.personalsystem.core.TaskLink.Standalone, 25,
-                                null, com.personalsystem.core.Priority.MEDIUM, com.personalsystem.core.Repeat.NONE, "",
-                            )
+                        skillItems = emptyMap(), // the skill tree arrives in phase 3
+                        onCreate = { r ->
+                            store.create(r.name, r.link, r.minutes, r.dueEpochDay, r.priority, r.repeat, r.notes).id
                         },
+                        onSave = store::updateDetails,
+                        onDelete = store::delete,
+                        onOpenInTimer = { selected = 3 },
                     )
                     2 -> TimetableScreen(TimetableRegistry.all, progress)
                     3 -> TimerScreen()

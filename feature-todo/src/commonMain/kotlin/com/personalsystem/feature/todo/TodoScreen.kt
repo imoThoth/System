@@ -33,6 +33,7 @@ import com.personalsystem.core.Dates
 import com.personalsystem.core.Part
 import com.personalsystem.core.Priority
 import com.personalsystem.core.QuestBoard
+import com.personalsystem.core.QuestDraft
 import com.personalsystem.core.QuestView
 import com.personalsystem.core.Repeat
 import com.personalsystem.core.Task
@@ -56,11 +57,16 @@ fun TodoScreen(
     timetableTitles: Map<String, String>,
     today: Long,
     now: Long,
-    onNewQuest: () -> Unit,
+    skillItems: Map<String, String>,
+    onCreate: (QuestDraft.Result.Ready) -> String,
+    onSave: (Task) -> Unit,
+    onDelete: (String) -> Unit,
+    onOpenInTimer: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var view by remember { mutableStateOf(QuestView.ALL_OPEN) }
     var selectedId by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
     val shown = QuestBoard.show(quests, view, today)
 
     Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -75,7 +81,7 @@ fun TodoScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GameText("Quest board", size = 40.sp, display = true)
                 Spacer(Modifier.weight(1f))
-                GameButton("+ New quest", onNewQuest, background = GameColors.Sun)
+                GameButton("+ New quest", { creating = true; selectedId = null }, background = GameColors.Sun)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 Column(
@@ -88,11 +94,23 @@ fun TodoScreen(
                         }
                     }
                     shown.forEachIndexed { i, task ->
-                        QuestRow(task, timetableTitles, now, selected = task.id == selectedId, tilt = TILTS[i % TILTS.size]) { selectedId = task.id }
-                    }
+                        QuestRow(task, timetableTitles, now, selected = task.id == selectedId, tilt = TILTS[i % TILTS.size]) {
+                            selectedId = task.id
+                            creating = false
+                        }                    }
                 }
                 Box(Modifier.weight(1f)) {
-                    ComingSoonCard("Quest details", "Step 3", "Click a quest to see and edit its details here.", tilt = 0f)
+                    val selected = quests.firstOrNull { it.id == selectedId }
+                    when {
+                        creating -> NewQuestForm(
+                            timetables = timetableTitles,
+                            skillItems = skillItems,
+                            onCreate = { ready -> selectedId = onCreate(ready); creating = false },
+                            onCancel = { creating = false },
+                        )
+                        selected == null -> GameCard(Modifier.fillMaxWidth()) { GameText("Click a quest to see its details.", color = GameColors.Muted) }
+                        else -> QuestDetails(selected, timetableTitles, now, onSave, { id -> onDelete(id); selectedId = null }, onOpenInTimer)
+                    }
                 }
             }
         }

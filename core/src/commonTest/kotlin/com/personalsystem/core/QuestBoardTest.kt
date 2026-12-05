@@ -2,6 +2,7 @@ package com.personalsystem.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class QuestBoardTest {
     @Test
@@ -47,5 +48,13 @@ class QuestBoardTest {
         val all = listOf(done, quest("open", null))
         assertEquals(listOf("open"), QuestBoard.show(all, QuestView.ALL_OPEN, sat5Dec).map { it.id })
         assertEquals(listOf("done"), QuestBoard.show(all, QuestView.COMPLETED, sat5Dec).map { it.id })
+    }
+
+    @Test
+    fun isoDatesRoundTripAndBadDatesAreRefused() {
+        assertEquals("2026-12-07", Dates.iso(20_794))
+        assertEquals(20_794, Dates.parseIso(" 2026-12-07 "))
+        assertNull(Dates.parseIso("2026-02-30"))
+        assertNull(Dates.parseIso("7 Dec"))
     }
 }

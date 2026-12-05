@@ -41,4 +41,19 @@ object Dates {
         val c = toCivil(epochDay)
         return "${WEEKDAYS[weekday(epochDay)]} ${c.day} ${MONTHS[c.month - 1]}"
     }
+
+    /** "2026-12-07" */
+    fun iso(epochDay: Long): String {
+        val c = toCivil(epochDay)
+        return "${c.year}-${c.month.toString().padStart(2, '0')}-${c.day.toString().padStart(2, '0')}"
+    }
+
+    /** Reads "2026-12-07". Returns null for anything that isn't a real date, such as 2026-02-30. */
+    fun parseIso(text: String): Long? {
+        val m = Regex("""(\d{4})-(\d{2})-(\d{2})""").matchEntire(text.trim()) ?: return null
+        val (y, mo, d) = m.destructured.toList().map { it.toInt() }
+        if (mo !in 1..12 || d !in 1..31) return null
+        val day = fromCivil(y, mo, d)
+        return if (toCivil(day) == CivilDate(y, mo, d)) day else null
+    }
 }
