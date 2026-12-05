@@ -13,12 +13,16 @@ kotlin {
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(project(":core"))
+            implementation(project(":data"))
             implementation(project(":ui"))
             implementation(project(":feature-todo"))
             implementation(project(":feature-timer"))
             implementation(project(":feature-timetable"))
             implementation(project(":feature-selfdev"))
             implementation(project(":timetables:courier"))
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

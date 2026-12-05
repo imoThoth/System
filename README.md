@@ -4,14 +4,16 @@
 
 A personal app for a to-do list, learning timetables, a task timer and self development, in an adventurous game look. Linux desktop first, Android later, one Kotlin codebase.
 
-## What's in this first version (phase 0)
+## What's in it
 
-- The app shell: the dark top bar with the five sections, the paper background, and the game components (cards, buttons, chips, bars) with the Bungee and Nunito fonts.
+- **To-do list:** the quest board, with views (all open, due this week, completed), quest details you can edit, and the New quest form that links a quest to a campaign part, the skill tree (phase 3), or leaves it as a side quest.
+- **Timer:** boss fights. Start, pause and resume a quest; every session is saved; deleting a session puts its time back on the countdown. A quest only finishes when its countdown reaches 0, even if the app was closed. Then the victory screen shows the loot and any level-up. The free timer is still there for plain countdowns.
+- **Progress:** 1 finished minute = 1 XP, a level every 100 XP, and a streak of days in a row with at least one finished quest. Finished time goes to the campaign part the quest was linked to.
 - **Timetable:** the Courier campaign, loaded from its own module, with its map and 12 stages.
-- **Timer:** a working free timer (15, 25, 45 or 60 minutes) that runs on the real countdown rules.
-- **Today, To-do list, Self development:** placeholders that say which phase brings them.
-- `core`: the rules for tasks, the countdown, sessions, XP and levels, habits and timetables, with unit tests.
-- CI/CD on GitHub Actions.
+- **Today:** your level and XP, and the quest that's running now.
+- **Self development:** a placeholder until phase 3.
+
+Everything is saved in `~/.local/share/system-app/system.db`, outside the project, so rebuilding or reinstalling never touches it.
 
 ## Requirements
 

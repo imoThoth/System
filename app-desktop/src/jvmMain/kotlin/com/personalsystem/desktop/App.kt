@@ -11,16 +11,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personalsystem.core.Completion
 import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
 import com.personalsystem.feature.selfdev.SelfDevScreen
+import com.personalsystem.feature.timer.QuestComplete
 import com.personalsystem.feature.timer.TimerScreen
 import com.personalsystem.feature.timetable.TimetableScreen
 import com.personalsystem.feature.todo.TodoScreen
@@ -28,30 +33,98 @@ import com.personalsystem.ui.GameBar
 import com.personalsystem.ui.GameCard
 import com.personalsystem.ui.GameChip
 import com.personalsystem.ui.GameColors
-import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameText
+import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameTopBar
 import com.personalsystem.ui.SectionTitle
 import com.personalsystem.ui.dottedPaper
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private val sections = listOf("Today", "To-do list", "Timetable", "Timer", "Self development")
 
 const val MOTTO = "You do not rise to the level of your goals, you fall to the level of your systems."
 
+private const val FREE_TIMER = "free"
+private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+private fun timeOfDay(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(hhmm)
+
 @Composable
 fun App() {
     GameTheme {
         var selected by remember { mutableIntStateOf(0) }
-        // Phase 0 keeps progress in memory. Phase 1 stores it in SQLite so it survives restarts.
-        val progress = remember { Progress() }
+        val store = remember { QuestStore.open() }
+        val progress = store.progress
+        val timetableTitles = remember { TimetableRegistry.all.associate { it.id to it.title } }
+
+        // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                now = System.currentTimeMillis()
+                store.tick()
+                delay(250)
+            }
+        }
+
+        // Which quest the Timer shows: one you picked, else the running one, else the first open one.
+        var timerQuestId by remember { mutableStateOf<String?>(null) }
+        val timerSelection = when (timerQuestId) {
+            FREE_TIMER -> null
+            null -> store.running?.id ?: store.quests.firstOrNull { !it.isDone }?.id
+            else -> timerQuestId
+        }
+
         Column(Modifier.fillMaxSize().dottedPaper()) {
-            GameTopBar(sections, selected, { selected = it }, streakDays = 0, level = Levels.level(progress.xp))
+            GameTopBar(sections, selected, { selected = it }, streakDays = store.streakDays, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (selected) {
-                    0 -> TodayScreen(progress)
-                    1 -> TodoScreen()
+                val done = store.completion
+                if (done != null) {
+                    QuestComplete(
+                        completion = done,
+                        progress = progress,
+                        timetableTitles = timetableTitles,
+                        nextQuest = store.quests.firstOrNull { !it.isDone },
+                        timeOfDay = ::timeOfDay,
+                        onStartNext = { id ->
+                            store.dismissCompletion()
+                            timerQuestId = id
+                            selected = 3
+                            store.start(id)
+                        },
+                        onQuestBoard = { store.dismissCompletion(); selected = 1 },
+                        onClose = store::dismissCompletion,
+                    )
+                } else when (selected) {
+                    0 -> TodayScreen(progress, store.running, timetableTitles, now) { id -> timerQuestId = id; selected = 3 }
+                    1 -> TodoScreen(
+                        quests = store.quests,
+                        timetableTitles = timetableTitles,
+                        today = LocalDate.now().toEpochDay(),
+                        now = now,
+                        skillItems = emptyMap(), // the skill tree arrives in phase 3
+                        onCreate = { r ->
+                            store.create(r.name, r.link, r.minutes, r.dueEpochDay, r.priority, r.repeat, r.notes).id
+                        },
+                        onSave = store::updateDetails,
+                        onDelete = store::delete,
+                        onOpenInTimer = { id -> timerQuestId = id; selected = 3 },
+                    )
                     2 -> TimetableScreen(TimetableRegistry.all, progress)
-                    3 -> TimerScreen()
+                    3 -> TimerScreen(
+                        quests = store.quests,
+                        timetableTitles = timetableTitles,
+                        now = now,
+                        selectedQuestId = timerSelection,
+                        onSelectQuest = { id -> timerQuestId = id ?: FREE_TIMER },
+                        onStart = store::start,
+                        onPause = store::pause,
+                        onDeleteSession = store::deleteSession,
+                        timeOfDay = ::timeOfDay,
+                    )
                     else -> SelfDevScreen()
                 }
             }
@@ -60,7 +133,13 @@ fun App() {
 }
 
 @Composable
-private fun TodayScreen(progress: Progress) {
+private fun TodayScreen(
+    progress: Progress,
+    running: com.personalsystem.core.Task?,
+    titles: Map<String, String>,
+    now: Long,
+    onOpenTimer: (String) -> Unit,
+) {
     Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         GameCard(Modifier.width(280.dp)) {
             GameChip("Level ${Levels.level(progress.xp)}", GameColors.Grape, GameColors.White)
@@ -79,10 +158,6 @@ private fun TodayScreen(progress: Progress) {
                 TimetableRegistry.all.forEach { t ->
                     GameText("${t.title} · ${t.weeks.size} stages · ${t.plannedHoursTotal} h", size = 15.sp)
                 }
-            }
-            GameCard(Modifier.fillMaxWidth()) {
-                SectionTitle("Phase 0: the system is set up")
-                GameText("This build has the app shell, the game look, the rules for tasks, the timer, XP and habits, and the CI/CD pipeline. Each phase adds one feature through a pull request and a tagged release.", color = GameColors.Muted)
             }
         }
     }
