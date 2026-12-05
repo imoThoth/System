@@ -22,6 +22,9 @@ kotlin {
             implementation(project(":core"))
             implementation(project(":data"))
         }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
 
