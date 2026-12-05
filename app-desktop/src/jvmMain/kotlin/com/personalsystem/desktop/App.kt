@@ -43,13 +43,27 @@ fun App() {
     GameTheme {
         var selected by remember { mutableIntStateOf(0) }
         // Phase 0 keeps progress in memory. Phase 1 stores it in SQLite so it survives restarts.
-        val progress = remember { Progress() }
+        val store = remember { QuestStore.open() }
+        val progress = store.progress
         Column(Modifier.fillMaxSize().dottedPaper()) {
             GameTopBar(sections, selected, { selected = it }, streakDays = 0, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (selected) {
                     0 -> TodayScreen(progress)
-                    1 -> TodoScreen()
+                    1 -> TodoScreen(
+                        quests = store.quests,
+                        timetableTitles = TimetableRegistry.all.associate { it.id to it.title },
+                        today = java.time.LocalDate.now().toEpochDay(),
+                        now = System.currentTimeMillis(),
+                        // Temporary, until the form in step 4: adds a test quest so you can see the list work.
+                        skillItems = emptyMap(), // the skill tree arrives in phase 3
+                        onCreate = { r ->
+                            store.create(r.name, r.link, r.minutes, r.dueEpochDay, r.priority, r.repeat, r.notes).id
+                        },
+                        onSave = store::updateDetails,
+                        onDelete = store::delete,
+                        onOpenInTimer = { selected = 3 },
+                    )
                     2 -> TimetableScreen(TimetableRegistry.all, progress)
                     3 -> TimerScreen()
                     else -> SelfDevScreen()

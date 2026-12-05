@@ -19,6 +19,11 @@ kotlin {
             implementation(project(":feature-timetable"))
             implementation(project(":feature-selfdev"))
             implementation(project(":timetables:courier"))
+            implementation(project(":core"))
+            implementation(project(":data"))
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
