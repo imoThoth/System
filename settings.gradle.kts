@@ -32,3 +32,6 @@ include(":timetables:courier")
 
 // The apps.
 include(":app-desktop")
+
+// Saving to SQLite. The only module that knows about the database.
+include(":data")
