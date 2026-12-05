@@ -19,7 +19,8 @@ class QuestStoreTest {
 
     private val practical = TaskLink.Timetable("courier-gxbiq", Part.PRACTICAL)
     private var now = 0L
-    private fun timedStore() = QuestStore(TaskRepository(db) { now }, ProgressRepository(db)) { now }
+    private fun timedStore() = QuestStore(TaskRepository(db) { now }, ProgressRepository(db), { now }) { ms -> Math.floorDiv(ms, DAY) }
+    private val DAY = 24 * 60 * 60_000L
     private val MIN = 60_000L
 
     @Test
@@ -126,5 +127,35 @@ class QuestStoreTest {
         val saved = reopened.quests.single { it.id == q.id }
         assertTrue(saved.isDone)
         assertEquals(45 * MIN, saved.countdown.finishedAt)
+    }
+
+    @Test
+    fun crossing200XpIsALevelUp() {
+        val store = timedStore()
+        val big = store.create("Big", TaskLink.Standalone, 199, null, Priority.MEDIUM, Repeat.NONE, "")
+        store.start(big.id); now += 199 * MIN; store.tick()
+        assertEquals(false, store.completion?.leveledUp)
+
+        val last = store.create("Last", TaskLink.Standalone, 1, null, Priority.MEDIUM, Repeat.NONE, "")
+        store.start(last.id); now += 1 * MIN; store.tick()
+        val done = assertNotNull(store.completion)
+        assertTrue(done.leveledUp)
+        assertEquals(1, done.levelBefore)
+        assertEquals(2, done.levelAfter)
+    }
+
+    @Test
+    fun theStreakCountsDaysWithAFinishedQuest() {
+        val store = timedStore()
+        fun finishOne() {
+            val q = store.create("Q", TaskLink.Standalone, 1, null, Priority.MEDIUM, Repeat.NONE, "")
+            store.start(q.id); now += MIN; store.tick()
+        }
+        finishOne()                 // day 0
+        now = DAY + 1_000; finishOne() // day 1
+        assertEquals(2, store.streakDays)
+
+        now = 3 * DAY + 1_000       // day 3, nothing done on day 2
+        assertEquals(0, timedStore().streakDays)
     }
 }

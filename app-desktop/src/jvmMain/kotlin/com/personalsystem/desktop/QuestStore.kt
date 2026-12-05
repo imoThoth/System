@@ -9,9 +9,11 @@ import com.personalsystem.core.Repeat
 import com.personalsystem.core.Task
 import com.personalsystem.core.TaskLink
 import com.personalsystem.core.Reward
+import com.personalsystem.core.Completion
 import com.personalsystem.data.DesktopDatabase
 import com.personalsystem.data.ProgressRepository
 import com.personalsystem.data.TaskRepository
+import com.personalsystem.core.Streaks
 
 import java.util.UUID
 
@@ -23,6 +25,9 @@ class QuestStore(
     private val tasks: TaskRepository,
     private val progressRepository: ProgressRepository,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val epochDayOf: (Long) -> Long = { ms ->
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+    },
 ) {
     var quests: List<Task> by mutableStateOf(tasks.all())
         private set
@@ -33,6 +38,17 @@ class QuestStore(
     /** Set when a quest reaches 0, until the quest complete screen is closed. */
     var completion: Completion? by mutableStateOf(null)
         private set
+
+    /** Days in a row with at least one finished quest. */
+    var streakDays: Int by mutableStateOf(0)
+        private set
+
+    init {
+        streakDays = computeStreak()
+    }
+
+    private fun computeStreak(): Int =
+        Streaks.current(progressRepository.rewardTimes().map(epochDayOf).toSet(), epochDayOf(clock()))
 
     /** The quest whose countdown is running, if any. Only one runs at a time. */
     val running: Task? get() = quests.firstOrNull { it.countdown.isRunning }
@@ -98,6 +114,7 @@ class QuestStore(
     private fun reload() {
         quests = tasks.all()
         progress = progressRepository.progress()
+        streakDays = computeStreak()
     }
 
     companion object {
@@ -111,6 +128,3 @@ class QuestStore(
         }
     }
 }
-
-/** What the quest complete screen shows: the quest, its loot, and XP before and after. */
-data class Completion(val task: Task, val reward: Reward, val xpBefore: Long, val xpAfter: Long)

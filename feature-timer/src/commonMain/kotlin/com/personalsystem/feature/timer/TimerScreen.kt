@@ -177,7 +177,7 @@ private fun Sessions(task: Task, now: Long, timeOfDay: (Long) -> String, onDelet
     }
 }
 
-private fun linkLabel(link: TaskLink, titles: Map<String, String>): String = when (link) {
+internal fun linkLabel(link: TaskLink, titles: Map<String, String>): String = when (link) {
     TaskLink.Standalone -> "Side quest"
     is TaskLink.SelfDevelopment -> "Skill tree"
     is TaskLink.Timetable -> "${titles[link.timetableId] ?: link.timetableId} · ${link.part.name.lowercase().replaceFirstChar(Char::uppercase)}"
@@ -199,7 +199,7 @@ private fun linkColor(link: TaskLink): Color = when (link) {
     }
 }
 
-private fun clock(millis: Long): String {
+internal fun clock(millis: Long): String {
     val s = (millis + 999) / 1000
     return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }

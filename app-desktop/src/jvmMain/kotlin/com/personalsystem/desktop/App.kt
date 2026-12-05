@@ -21,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personalsystem.core.Completion
 import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
 import com.personalsystem.feature.selfdev.SelfDevScreen
+import com.personalsystem.feature.timer.QuestComplete
 import com.personalsystem.feature.timer.TimerScreen
 import com.personalsystem.feature.timetable.TimetableScreen
 import com.personalsystem.feature.todo.TodoScreen
@@ -77,10 +79,27 @@ fun App() {
         }
 
         Column(Modifier.fillMaxSize().dottedPaper()) {
-            GameTopBar(sections, selected, { selected = it }, streakDays = 0, level = Levels.level(progress.xp))
+            GameTopBar(sections, selected, { selected = it }, streakDays = store.streakDays, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (selected) {
-                    0 -> TodayScreen(progress)
+                val done = store.completion
+                if (done != null) {
+                    QuestComplete(
+                        completion = done,
+                        progress = progress,
+                        timetableTitles = timetableTitles,
+                        nextQuest = store.quests.firstOrNull { !it.isDone },
+                        timeOfDay = ::timeOfDay,
+                        onStartNext = { id ->
+                            store.dismissCompletion()
+                            timerQuestId = id
+                            selected = 3
+                            store.start(id)
+                        },
+                        onQuestBoard = { store.dismissCompletion(); selected = 1 },
+                        onClose = store::dismissCompletion,
+                    )
+                } else when (selected) {
+                    0 -> TodayScreen(progress, store.running, timetableTitles, now) { id -> timerQuestId = id; selected = 3 }
                     1 -> TodoScreen(
                         quests = store.quests,
                         timetableTitles = timetableTitles,
@@ -114,7 +133,13 @@ fun App() {
 }
 
 @Composable
-private fun TodayScreen(progress: Progress) {
+private fun TodayScreen(
+    progress: Progress,
+    running: com.personalsystem.core.Task?,
+    titles: Map<String, String>,
+    now: Long,
+    onOpenTimer: (String) -> Unit,
+) {
     Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         GameCard(Modifier.width(280.dp)) {
             GameChip("Level ${Levels.level(progress.xp)}", GameColors.Grape, GameColors.White)

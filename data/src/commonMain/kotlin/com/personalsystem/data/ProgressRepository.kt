@@ -25,4 +25,7 @@ class ProgressRepository(private val db: SystemDatabase) {
     fun setPartStatus(timetableId: String, weekIndex: Int, part: Part, status: PartStatus) {
         db.partStatusQueries.set(PartStatusRow(timetableId, weekIndex.toLong(), part.name, status.name))
     }
+
+    /** When each reward was earned, in epoch milliseconds. Used for the streak. */
+    fun rewardTimes(): List<Long> = db.rewardQueries.selectAll().executeAsList().map { it.earned_at }
 }
