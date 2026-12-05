@@ -11,6 +11,7 @@ kotlin {
 
     sourceSets {
         jvmMain.dependencies {
+            implementation(compose.desktop.currentOs)
             implementation(project(":core"))
             implementation(project(":data"))
             implementation(project(":ui"))
