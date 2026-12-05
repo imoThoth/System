@@ -1,0 +1,39 @@
+CREATE TABLE task (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    link_type TEXT NOT NULL,
+    link_target TEXT,
+    link_part TEXT,
+    length_millis INTEGER NOT NULL,
+    finished_at INTEGER,
+    due_epoch_day INTEGER,
+    priority TEXT NOT NULL,
+    repeat_rule TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    CHECK (length_millis > 0),
+    CHECK (link_type IN ('STANDALONE', 'TIMETABLE', 'SELF_DEVELOPMENT')),
+    CHECK (link_type <> 'TIMETABLE' OR (link_target IS NOT NULL AND link_part IS NOT NULL AND link_part IN ('THEORY', 'PRACTICAL', 'RESEARCH'))),
+    CHECK (link_type <> 'SELF_DEVELOPMENT' OR link_target IS NOT NULL),
+    CHECK (link_type <> 'STANDALONE' OR (link_target IS NULL AND link_part IS NULL))
+);
+
+insert:
+INSERT INTO task (id, name, link_type, link_target, link_part, length_millis, finished_at, due_epoch_day, priority, repeat_rule, notes, created_at)
+VALUES ?;
+
+selectAll:
+SELECT * FROM task ORDER BY created_at;
+
+selectById:
+SELECT * FROM task WHERE id = ?;
+
+markFinished:
+UPDATE task SET finished_at = :finishedAt WHERE id = :id AND finished_at IS NULL;
+
+updateDetails:
+UPDATE task SET name = :name, due_epoch_day = :dueEpochDay, priority = :priority, repeat_rule = :repeatRule, notes = :notes
+WHERE id = :id;
+
+delete:
+DELETE FROM task WHERE id = ?;

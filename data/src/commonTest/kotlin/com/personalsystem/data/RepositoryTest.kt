@@ -1,0 +1,124 @@
+package com.personalsystem.data
+
+import com.personalsystem.core.Part
+import com.personalsystem.core.PartStatus
+import com.personalsystem.core.Priority
+import com.personalsystem.core.Task
+import com.personalsystem.core.TaskLink
+import com.personalsystem.data.db.Task as TaskRow
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val MIN = 60_000L
+
+class RepositoryTest {
+    private val db = DesktopDatabase.inMemory()
+    private var now = 1_000L
+    private val tasks = TaskRepository(db) { now }
+    private val progress = ProgressRepository(db)
+
+    private val courierPractical = TaskLink.Timetable("courier-gxbiq", Part.PRACTICAL)
+    private fun newTask(id: String = "t1") = Task.create(
+        id, "Shipment state transitions", courierPractical, minutes = 45,
+        dueEpochDay = 20_430, priority = Priority.HIGH, notes = "Use a sealed interface",
+    )
+
+    @Test
+    fun aTaskAndItsSessionsComeBackExactlyAsSaved() {
+        val task = newTask().start("s1", 0).pause(18 * MIN).start("s2", 30 * MIN)
+        tasks.save(task)
+        assertEquals(task, tasks.get("t1"))
+    }
+
+    @Test
+    fun aDeletedSessionIsGoneAndItsTimeIsBackOnTheCountdown() {
+        val paused = newTask().start("s1", 0).pause(20 * MIN)
+        tasks.save(paused)
+        tasks.save(paused.deleteSession("s1"))
+
+        val loaded = tasks.get("t1")!!
+        assertTrue(loaded.countdown.sessions.isEmpty())
+        assertEquals(45 * MIN, loaded.countdown.remaining(now))
+    }
+
+    @Test
+    fun finishingATaskRecordsItsRewardOnce() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)
+        tasks.save(done)
+        tasks.save(done) // saving again must not double the reward
+
+        val p = progress.progress()
+        assertEquals(45, p.minutesFor("courier-gxbiq", Part.PRACTICAL))
+        assertEquals(45, p.xp)
+        assertTrue(tasks.get("t1")!!.isDone)
+    }
+
+    @Test
+    fun anUnfinishedTaskAddsNothing() {
+        tasks.save(newTask().start("s1", 0).pause(44 * MIN))
+        assertEquals(0, progress.progress().xp)
+    }
+
+    @Test
+    fun rewardsStayWhenTheTaskIsDeleted() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)
+        tasks.save(done)
+        tasks.delete("t1")
+
+        assertNull(tasks.get("t1"))
+        assertEquals(45, progress.progress().xp)
+    }
+
+    @Test
+    fun deletingATaskDeletesItsSessions() {
+        tasks.save(newTask().start("s1", 0).pause(10 * MIN))
+        tasks.delete("t1")
+        assertTrue(db.sessionQueries.selectForTask("t1").executeAsList().isEmpty())
+    }
+
+    @Test
+    fun theLinkAndCountdownCannotChange() {
+        tasks.save(newTask())
+        assertFailsWith<IllegalStateException> {
+            tasks.save(newTask().copy(link = TaskLink.Standalone))
+        }
+    }
+
+    @Test
+    fun theDatabaseRefusesATimetableLinkWithNoPart() {
+        assertFails {
+            db.taskQueries.insert(
+                TaskRow("bad", "Bad", "TIMETABLE", "courier-gxbiq", null, 45 * MIN, null, null, "LOW", "NONE", "", 0),
+            )
+        }
+    }
+
+    @Test
+    fun partStatusesAreSavedAndReplaced() {
+        progress.setPartStatus("courier-gxbiq", 0, Part.THEORY, PartStatus.IN_PROGRESS)
+        progress.setPartStatus("courier-gxbiq", 0, Part.THEORY, PartStatus.DONE)
+        progress.setPartStatus("courier-gxbiq", 3, Part.RESEARCH, PartStatus.IN_PROGRESS)
+
+        val statuses = progress.partStatuses("courier-gxbiq")
+        assertEquals(PartStatus.DONE, statuses[0]?.get(Part.THEORY))
+        assertEquals(PartStatus.IN_PROGRESS, statuses[3]?.get(Part.RESEARCH))
+        assertNull(statuses[1])
+    }
+
+    @Test
+    fun everythingSurvivesClosingAndReopeningTheFile() {
+        val file = Files.createTempFile("system-app", ".db").toFile().apply { delete(); deleteOnExit() }
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)
+
+        TaskRepository(DesktopDatabase.open(file)) { now }.save(done)
+
+        val reopened = DesktopDatabase.open(file)
+        assertTrue(TaskRepository(reopened) { now }.get("t1")!!.isDone)
+        assertEquals(45, ProgressRepository(reopened).progress().xp)
+    }
+}

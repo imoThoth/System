@@ -1,0 +1,16 @@
+CREATE TABLE reward (
+    task_id TEXT NOT NULL PRIMARY KEY,
+    link_type TEXT NOT NULL,
+    link_target TEXT,
+    link_part TEXT,
+    minutes INTEGER NOT NULL,
+    earned_at INTEGER NOT NULL,
+    CHECK (minutes > 0)
+);
+
+insert:
+INSERT OR IGNORE INTO reward (task_id, link_type, link_target, link_part, minutes, earned_at)
+VALUES ?;
+
+selectAll:
+SELECT * FROM reward ORDER BY earned_at;
