@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.personalsystem.core.Completion
 import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
 import com.personalsystem.feature.selfdev.SelfDevScreen
@@ -38,6 +37,8 @@ import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameTopBar
 import com.personalsystem.ui.SectionTitle
 import com.personalsystem.ui.dottedPaper
+import com.personalsystem.data.DesktopDatabase
+import com.personalsystem.data.ProgressRepository
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -56,7 +57,9 @@ private fun timeOfDay(millis: Long): String = Instant.ofEpochMilli(millis).atZon
 fun App() {
     GameTheme {
         var selected by remember { mutableIntStateOf(0) }
-        val store = remember { QuestStore.open() }
+        val db = remember { DesktopDatabase.open() }
+        val store = remember { QuestStore.open(db) }
+        val timetableStore = remember { TimetableStore(ProgressRepository(db), TimetableRegistry.all) }
         val progress = store.progress
         val timetableTitles = remember { TimetableRegistry.all.associate { it.id to it.title } }
 
@@ -113,7 +116,12 @@ fun App() {
                         onDelete = store::delete,
                         onOpenInTimer = { id -> timerQuestId = id; selected = 3 },
                     )
-                    2 -> TimetableScreen(TimetableRegistry.all, progress)
+                    2 -> TimetableScreen(
+                        timetables = TimetableRegistry.all,
+                        progress = progress,
+                        statuses = timetableStore.statuses,
+                        onCycleStatus = timetableStore::cycle,
+                    )
                     3 -> TimerScreen(
                         quests = store.quests,
                         timetableTitles = timetableTitles,
