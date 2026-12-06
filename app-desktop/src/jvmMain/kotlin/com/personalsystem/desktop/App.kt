@@ -119,6 +119,7 @@ fun App() {
                     2 -> TimetableScreen(
                         timetables = TimetableRegistry.all,
                         progress = progress,
+                        today = LocalDate.now().toEpochDay(),
                         statuses = timetableStore.statuses,
                         onCycleStatus = timetableStore::cycle,
                     )

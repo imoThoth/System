@@ -3,6 +3,7 @@ package com.personalsystem.feature.timetable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.withFrameNanos
+import com.personalsystem.ui.GameButton
+import com.personalsystem.core.CampaignMap
+import com.personalsystem.core.Dates
+import kotlinx.coroutines.launch
 import com.personalsystem.core.Part
 import com.personalsystem.core.CampaignHours
 import com.personalsystem.core.PartStatus
@@ -50,6 +64,7 @@ import com.personalsystem.ui.SectionTitle
 fun TimetableScreen(
     timetables: List<Timetable>,
     progress: Progress,
+    today: Long,
     statuses: Map<String, Map<Int, Map<Part, PartStatus>>>,
     onCycleStatus: (timetableId: String, weekIndex: Int, part: Part) -> Unit,
     modifier: Modifier = Modifier,
@@ -78,7 +93,7 @@ fun TimetableScreen(
         }
 
         if (selected != null) {
-            Campaign(selected, progress, statuses[selected.id].orEmpty(), { week, part -> onCycleStatus(selected.id, week, part) }, Modifier.weight(1f))
+            Campaign(selected, progress, today, statuses[selected.id].orEmpty(), { week, part -> onCycleStatus(selected.id, week, part) }, Modifier.weight(1f))
         }
     }
 }
@@ -87,11 +102,16 @@ fun TimetableScreen(
 private fun Campaign(
     t: Timetable,
     progress: Progress,
+    today: Long,
     statuses: Map<Int, Map<Part, PartStatus>>,
     onCycle: (weekIndex: Int, part: Part) -> Unit,
     modifier: Modifier,
 ) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val stageY = remember(t.id) { mutableStateMapOf<Int, Float>() }
+
+    Column(modifier.fillMaxSize().verticalScroll(scroll).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         GameCard(Modifier.fillMaxWidth(), background = GameColors.Cobalt) {
             GameChip("Campaign", GameColors.Sun)
             GameText(t.title, size = 30.sp, color = GameColors.White, display = true)
@@ -108,47 +128,116 @@ private fun Campaign(
             }
         }
 
-        GameCard(Modifier.fillMaxWidth(), background = Color(0xFFFFF9EC)) {
-            SectionTitle("Map")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                t.weeks.forEachIndexed { i, w ->
-                    val color = t.phases.firstOrNull { it.key == w.phaseKey }?.let { Color(it.colorHex) } ?: GameColors.Cobalt
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(
-                            Modifier.size(42.dp).background(color, CircleShape).border(3.dp, GameColors.Ink, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { GameText("${i + 1}", size = 15.sp, color = GameColors.White, display = true) }
-                        GameText(w.start.substring(5), size = 11.sp)
+            var partFilter by remember(t.id) { mutableStateOf<Part?>(null) }
+            var phaseFilter by remember(t.id) { mutableStateOf<String?>(null) }
+            val visible = CampaignMap.visibleStages(t, phaseFilter)
+
+            StageMap(t, today, statuses) { i ->
+                scope.launch {
+                    if (i !in visible) {
+                        // The stage is hidden by the phase filter: show everything, then wait for the layout before scrolling.
+                        phaseFilter = null
+                        withFrameNanos { }
+                        withFrameNanos { }
+                    }
+                    stageY[i]?.let { scroll.animateScrollTo(it.toInt()) }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameText("Stages", size = 22.sp, display = true, modifier = Modifier.weight(1f))
+                FilterButton("All parts", partFilter == null) { partFilter = null }
+                Part.entries.forEach { part -> FilterButton(part.label, partFilter == part) { partFilter = part } }
+            }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterButton("All phases", phaseFilter == null) { phaseFilter = null }
+                t.phases.forEach { phase -> FilterButton(phase.name, phaseFilter == phase.key) { phaseFilter = phase.key } }
+            }
+         visible.forEach { i ->
+                val w = t.weeks[i]
+                val weekStatuses = statuses[i].orEmpty()
+                GameCard(
+                    Modifier.fillMaxWidth().onGloballyPositioned { stageY[i] = it.positionInParent().y },
+                    tilt = if (i % 2 == 0) -0.3f else 0.3f,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GameChip("Stage ${i + 1} · ${w.start}", GameColors.Sun)
+                        t.phases.firstOrNull { it.key == w.phaseKey }?.let { GameChip(it.name, Color(it.colorHex), GameColors.White) }
+                        if (CampaignMap.currentWeek(t, today) == i) GameChip("This week", GameColors.Tomato)
+                        if (isWeekDone(weekStatuses)) GameChip("Stage cleared!", GameColors.Mint)
+                    }
+                    GameText(w.title, size = 22.sp, display = true)
+                    GameText(w.context, color = GameColors.Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Part.entries.filter { partFilter == null || it == partFilter }.forEach { part ->
+                            StatusButton(
+                                part = part,
+                                hours = w.hours[part] ?: 0,
+                                status = weekStatuses[part] ?: PartStatus.TODO,
+                                modifier = Modifier.weight(1f),
+                            ) { onCycle(i, part) }
+                        }
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                t.phases.forEach { GameChip(it.name, GameColors.White) }
+
+    }
+}
+
+/** The route: one stop per stage, with a bar per part, a filled circle when cleared, and YOU on this week. */
+@Composable
+private fun StageMap(t: Timetable, today: Long, statuses: Map<Int, Map<Part, PartStatus>>, onStop: (Int) -> Unit) {
+    val current = CampaignMap.currentWeek(t, today)
+    GameCard(Modifier.fillMaxWidth(), background = Color(0xFFFFF9EC)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Map")
+            Spacer(Modifier.weight(1f))
+            val first = CampaignMap.firstDay(t)
+            when {
+                current != null -> GameChip("Stage ${current + 1} this week", GameColors.Tomato)
+                first != null && today < first -> GameChip("Starts ${Dates.short(first)}", GameColors.Sun)
+                else -> GameChip("Campaign over", GameColors.Mint)
             }
         }
-
-        GameText("Stages", size = 22.sp, display = true)
-        t.weeks.forEachIndexed { i, w ->
-            val weekStatuses = statuses[i].orEmpty()
-            GameCard(Modifier.fillMaxWidth(), tilt = if (i % 2 == 0) -0.3f else 0.3f) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GameChip("Stage ${i + 1} · ${w.start}", GameColors.Sun)
-                    t.phases.firstOrNull { it.key == w.phaseKey }?.let { GameChip(it.name, Color(it.colorHex), GameColors.White) }
-                    if (isWeekDone(weekStatuses)) GameChip("Stage cleared!", GameColors.Mint)
-                }
-                GameText(w.title, size = 22.sp, display = true)
-                GameText(w.context, color = GameColors.Muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Part.entries.forEach { part ->
-                        StatusButton(
-                            part = part,
-                            hours = w.hours[part] ?: 0,
-                            status = weekStatuses[part] ?: PartStatus.TODO,
-                            modifier = Modifier.weight(1f),
-                        ) { onCycle(i, part) }
+        val ink = GameColors.Ink
+        Row(
+            Modifier.fillMaxWidth().drawBehind {
+                // A dashed path through the middle of the circles: 22.dp for the YOU slot, plus half a 44.dp circle.
+                val y = 44.dp.toPx()
+                val inset = 24.dp.toPx()
+                drawLine(ink, Offset(inset, y), Offset(size.width - inset, y), strokeWidth = 4.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+            },
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            t.weeks.forEachIndexed { i, w ->
+                val phase = t.phases.firstOrNull { it.key == w.phaseKey }?.let { Color(it.colorHex) } ?: GameColors.Cobalt
+                val weekStatuses = statuses[i].orEmpty()
+                val cleared = isWeekDone(weekStatuses)
+                Column(
+                    Modifier.width(48.dp).clickable(role = Role.Button) { onStop(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+                        if (i == current) GameChip("YOU", GameColors.Tomato)
                     }
+                    Box(
+                        Modifier.size(44.dp).background(if (cleared) phase else GameColors.White, CircleShape).border(3.dp, if (cleared) GameColors.Ink else phase, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { GameText("${i + 1}", size = 15.sp, color = if (cleared) GameColors.White else phase, display = true) }
+                    Row(Modifier.width(36.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Part.entries.forEach { part ->
+                            val done = weekStatuses[part] == PartStatus.DONE
+                            Box(Modifier.weight(1f).height(6.dp).background(if (done) part.color else GameColors.White, RoundedCornerShape(2.dp)).border(1.5.dp, GameColors.Ink, RoundedCornerShape(2.dp)))
+                        }
+                    }
+                    GameText(w.start.substring(5), size = 11.sp)
                 }
             }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            t.phases.forEach { GameChip(it.name, GameColors.White) }
         }
     }
 }
@@ -177,6 +266,16 @@ private fun StatusButton(part: Part, hours: Int, status: PartStatus, modifier: M
             GameChip(status.label, if (done) GameColors.White else GameColors.Track)
         }
     }
+}
+
+/** A filter button: dark when picked, white otherwise. */
+@Composable
+private fun FilterButton(label: String, on: Boolean, onClick: () -> Unit) {
+    GameButton(
+        label, onClick,
+        background = if (on) GameColors.Ink else GameColors.White,
+        contentColor = if (on) GameColors.White else GameColors.Ink,
+    )
 }
 
 private val Part.label get() = name.lowercase().replaceFirstChar(Char::uppercase)
