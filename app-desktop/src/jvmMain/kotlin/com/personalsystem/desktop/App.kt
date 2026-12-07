@@ -141,6 +141,7 @@ fun App() {
                             timetableStore.cycle(id, week, part)
                             campaignStore.refresh() // a finished campaign is recorded as completed
                         },
+                        onCreateCampaign = { draft -> campaignStore.create(draft).also { timetableStore.reload() } },
                     )
                     3 -> TimerScreen(
                         quests = store.quests,
