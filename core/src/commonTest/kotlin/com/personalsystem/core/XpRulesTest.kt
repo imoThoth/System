@@ -39,15 +39,16 @@ class XpRulesTest {
         assertEquals(XpEvent("campaign:k:100", 200), XpRules.campaignComplete("k", 100))
     }
 
-    @Test fun theTotalAddsEventsAndTakesOffArchivedCampaigns() {
-        val progress = Progress(
-            timetableMinutes = mapOf(
-                "lost" to mapOf(Part.THEORY to 30L, Part.PRACTICAL to 20L),
-                "kept" to mapOf(Part.THEORY to 40L),
-            ),
-            xp = 100,
-        )
-        val total = XpRules.applyTo(progress, listOf(XpEvent("a", 10), XpEvent("b", 25)), archivedIds = setOf("lost"))
-        assertEquals(100 + 35 - 50L, total.xp)
+    @Test fun theTotalAddsEventsAndTakesOffLosses() {
+        val progress = Progress(xp = 100)
+        val total = XpRules.applyTo(progress, listOf(XpEvent("a", 10), XpEvent("b", 25)), listOf(XpEvent("lost:c:1", 50)))
+        assertEquals(85L, total.xp)
+    }
+
+    @Test fun aLossIsOnlyWhatHasNotBeenLostBefore() {
+        val progress = Progress(timetableMinutes = mapOf("c" to mapOf(Part.THEORY to 30L, Part.PRACTICAL to 20L)), xp = 50)
+        assertEquals(XpEvent("lost:c:1", 50), XpRules.lossOnArchive(progress, "c", firstDay = 1, alreadyLost = 0))
+        assertEquals(XpEvent("lost:c:9", 15), XpRules.lossOnArchive(progress, "c", firstDay = 9, alreadyLost = 35))
+        assertEquals(null, XpRules.lossOnArchive(progress, "c", firstDay = 9, alreadyLost = 50))
     }
 }

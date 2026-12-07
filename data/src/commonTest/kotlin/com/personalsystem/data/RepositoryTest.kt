@@ -145,15 +145,18 @@ class RepositoryTest {
     }
 
     @Test
-    fun anArchivedCampaignLosesItsQuestXpButKeepsOtherXp() {
-        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)  // 45 min linked to courier-gxbiq
+    fun anArchivedCampaignLosesItsQuestXpOnceAndKeepsItLost() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN) // 45 min linked to courier-gxbiq
         tasks.save(done)
         progress.record(listOf(XpEvent("habit:read:5", 10)), at = 1)
-        assertEquals(55, progress.progress().xp)
 
-        CampaignRepository(db).archive("courier-gxbiq", day = 100)
-        val after = progress.progress()
-        assertEquals(10, after.xp)
-        assertEquals(45, after.minutesFor("courier-gxbiq", Part.PRACTICAL)) // history kept
+        progress.recordLoss("courier-gxbiq", firstDay = 100, at = 2)
+        progress.recordLoss("courier-gxbiq", firstDay = 100, at = 3) // the same run again: nothing more
+        assertEquals(10, progress.progress().xp)
+        assertEquals(45, progress.progress().minutesFor("courier-gxbiq", Part.PRACTICAL)) // history kept
+
+        // Brought back, then archived again with no new quests: nothing new to lose.
+        progress.recordLoss("courier-gxbiq", firstDay = 200, at = 4)
+        assertEquals(10, progress.progress().xp)
     }
 }

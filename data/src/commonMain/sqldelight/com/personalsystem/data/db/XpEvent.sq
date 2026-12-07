@@ -15,3 +15,18 @@ DELETE FROM xp_event WHERE event_key = ?;
 
 selectAll:
 SELECT * FROM xp_event ORDER BY earned_at;
+
+-- XP taken off when a campaign is archived: one row per run, never removed.
+CREATE TABLE xp_loss (
+    event_key TEXT NOT NULL PRIMARY KEY,
+    campaign_id TEXT NOT NULL,
+    xp INTEGER NOT NULL,
+    lost_at INTEGER NOT NULL,
+    CHECK (xp > 0)
+);
+
+insertLoss:
+INSERT OR IGNORE INTO xp_loss (event_key, campaign_id, xp, lost_at) VALUES (?, ?, ?, ?);
+
+selectLosses:
+SELECT * FROM xp_loss;

@@ -49,11 +49,17 @@ object XpRules {
     /** [firstDay] is part of the key, so a campaign that's brought back can earn the bonus again. */
     fun campaignComplete(campaignId: String, firstDay: Long) = XpEvent("campaign:$campaignId:$firstDay", CAMPAIGN_COMPLETE)
 
-    /** XP lost to archived campaigns: every finished quest minute linked to them. */
-    fun lost(progress: Progress, archivedIds: Set<String>): Long =
-        archivedIds.sumOf { id -> Part.entries.sumOf { progress.minutesFor(id, it) } }
+    /**
+     * Archiving a campaign: the quest minutes linked to it that haven't been lost already.
+     * The key includes [firstDay], so each run is lost once. Null when there's nothing to lose.
+     */
+    fun lossOnArchive(progress: Progress, campaignId: String, firstDay: Long, alreadyLost: Long): XpEvent? {
+        val linked = Part.entries.sumOf { progress.minutesFor(campaignId, it) }
+        val xp = linked - alreadyLost
+        return if (xp > 0) XpEvent("lost:$campaignId:$firstDay", xp) else null
+    }
 
-    /** The real total: quest minutes, plus events, minus what archived campaigns took. */
-    fun applyTo(progress: Progress, events: List<XpEvent>, archivedIds: Set<String>): Progress =
-        progress.copy(xp = progress.xp + events.sumOf { it.xp } - lost(progress, archivedIds))
+    /** The real total: quest minutes, plus events, minus losses. */
+    fun applyTo(progress: Progress, events: List<XpEvent>, losses: List<XpEvent>): Progress =
+        progress.copy(xp = progress.xp + events.sumOf { it.xp } - losses.sumOf { it.xp })
 }
