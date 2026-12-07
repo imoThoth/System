@@ -192,4 +192,19 @@ class RepositoryTest {
         assertEquals(emptyList(), progress.awardBadges(listOf("streak-7"), at = 2))
         assertEquals(mapOf("streak-7" to 1L), progress.earnedBadges())
     }
+
+    @Test
+    fun aNewFileIsStampedWithTheSchemaVersion() {
+        val file = Files.createTempFile("system-app", ".db").toFile().apply { delete(); deleteOnExit() }
+        DesktopDatabase.open(file)
+
+        val raw = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
+        val version = raw.executeQuery(
+            identifier = null,
+            sql = "PRAGMA user_version",
+            mapper = { c -> app.cash.sqldelight.db.QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
+            parameters = 0,
+        ).value
+        assertEquals(com.personalsystem.data.db.SystemDatabase.Schema.version, version)
+    }
 }

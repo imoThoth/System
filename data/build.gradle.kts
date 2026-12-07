@@ -25,6 +25,10 @@ sqldelight {
     databases {
         create("SystemDatabase") {
             packageName.set("com.personalsystem.data.db")
+            // A snapshot of each schema version (1.db, 2.db, …), committed to git.
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            // The build fails if a migration doesn't turn the last snapshot into the current schema.
+            verifyMigrations.set(true)
         }
     }
 }

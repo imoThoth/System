@@ -125,6 +125,19 @@ newest first.
 - **Badges:** On a roll (7 days in a row), Unstoppable (30), Legendary streak (100). Earned once
   and kept, even if the streak later breaks. A notification shows when one unlocks.
 
+## Changing the database
+
+The database is never deleted. To change a table:
+
+1. Change its `CREATE TABLE` in the `.sq` file to the new shape.
+2. Add `N.sqm` next to the `.sq` files, where N is the current version (the highest `N.db` in
+   `data/src/commonMain/sqldelight/databases`). Put the SQL that upgrades an old file in it,
+   such as `ALTER TABLE item ADD COLUMN archived_on INTEGER;`.
+3. Run `./gradlew :data:generateCommonMainSystemDatabaseSchema` to save the new `N+1.db` snapshot.
+4. `./gradlew build` checks that the migration turns the old snapshot into the new schema.
+
+The app upgrades your file the next time it starts.
+
 ### Shipping a campaign as a module
 
 1. Add a module under `timetables/` with an object built with `CampaignBuilder.build(...)`
