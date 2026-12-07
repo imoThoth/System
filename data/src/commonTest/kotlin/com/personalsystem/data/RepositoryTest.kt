@@ -121,4 +121,11 @@ class RepositoryTest {
         assertTrue(TaskRepository(reopened) { now }.get("t1")!!.isDone)
         assertEquals(45, ProgressRepository(reopened).progress().xp)
     }
+
+    @Test
+    fun clearingStatusesPutsEveryPartBackToTodo() {
+        progress.setPartStatus("courier-gxbiq", 0, Part.THEORY, PartStatus.DONE)
+        progress.clearPartStatuses("courier-gxbiq")
+        assertTrue(progress.partStatuses("courier-gxbiq").isEmpty())
+    }
 }

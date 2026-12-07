@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
+import com.personalsystem.core.Task
+import com.personalsystem.core.Timetable
+import com.personalsystem.data.CampaignRepository
+import com.personalsystem.data.DesktopDatabase
+import com.personalsystem.data.ProgressRepository
 import com.personalsystem.feature.selfdev.SelfDevScreen
 import com.personalsystem.feature.timer.QuestComplete
 import com.personalsystem.feature.timer.TimerScreen
@@ -37,8 +42,6 @@ import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameTopBar
 import com.personalsystem.ui.SectionTitle
 import com.personalsystem.ui.dottedPaper
-import com.personalsystem.data.DesktopDatabase
-import com.personalsystem.data.ProgressRepository
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
@@ -59,9 +62,22 @@ fun App() {
         var selected by remember { mutableIntStateOf(0) }
         val db = remember { DesktopDatabase.open() }
         val store = remember { QuestStore.open(db) }
-        val timetableStore = remember { TimetableStore(ProgressRepository(db), TimetableRegistry.all) }
         val progress = store.progress
-        val timetableTitles = remember { TimetableRegistry.all.associate { it.id to it.title } }
+
+        // Campaigns come from every adapter: shipped modules plus the ones you make in the app.
+        val progressRepo = remember { ProgressRepository(db) }
+        val campaignRepo = remember { CampaignRepository(db) }
+        val campaignStore = remember {
+            CampaignStore(
+                sources = TimetableRegistry.sources + campaignRepo,
+                repo = campaignRepo,
+                statusesOf = progressRepo::partStatuses,
+                clearStatuses = progressRepo::clearPartStatuses,
+                today = { LocalDate.now().toEpochDay() },
+            )
+        }
+        val timetableStore = remember { TimetableStore(progressRepo) { campaignStore.live + campaignStore.archived } }
+        val timetableTitles = (campaignStore.live + campaignStore.archived).associate { it.id to it.title }
 
         // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -102,7 +118,7 @@ fun App() {
                         onClose = store::dismissCompletion,
                     )
                 } else when (selected) {
-                    0 -> TodayScreen(progress, store.running, timetableTitles, now) { id -> timerQuestId = id; selected = 3 }
+                    0 -> TodayScreen(progress, store.running, timetableTitles, campaignStore.live, now) { id -> timerQuestId = id; selected = 3 }
                     1 -> TodoScreen(
                         quests = store.quests,
                         timetableTitles = timetableTitles,
@@ -117,11 +133,14 @@ fun App() {
                         onOpenInTimer = { id -> timerQuestId = id; selected = 3 },
                     )
                     2 -> TimetableScreen(
-                        timetables = TimetableRegistry.all,
+                        timetables = campaignStore.live,
                         progress = progress,
                         today = LocalDate.now().toEpochDay(),
                         statuses = timetableStore.statuses,
-                        onCycleStatus = timetableStore::cycle,
+                        onCycleStatus = { id, week, part ->
+                            timetableStore.cycle(id, week, part)
+                            campaignStore.refresh() // a finished campaign is recorded as completed
+                        },
                     )
                     3 -> TimerScreen(
                         quests = store.quests,
@@ -144,8 +163,9 @@ fun App() {
 @Composable
 private fun TodayScreen(
     progress: Progress,
-    running: com.personalsystem.core.Task?,
+    running: Task?,
     titles: Map<String, String>,
+    campaigns: List<Timetable>,
     now: Long,
     onOpenTimer: (String) -> Unit,
 ) {
@@ -164,7 +184,7 @@ private fun TodayScreen(
             }
             GameCard(Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = 0.4f) {
                 SectionTitle("Campaigns")
-                TimetableRegistry.all.forEach { t ->
+                campaigns.forEach { t ->
                     GameText("${t.title} · ${t.weeks.size} stages · ${t.plannedHoursTotal} h", size = 15.sp)
                 }
             }

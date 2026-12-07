@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class TimetableStoreTest {
     private val db = DesktopDatabase.inMemory()
     private val courier = Courier.timetable
-    private fun newStore() = TimetableStore(ProgressRepository(db), listOf(courier))
+    private fun newStore() = TimetableStore(ProgressRepository(db)) { listOf(courier) }
 
     @Test
     fun aPartCyclesThroughItsStatusesAndIsSaved() {

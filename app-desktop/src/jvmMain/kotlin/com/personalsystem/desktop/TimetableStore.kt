@@ -11,10 +11,10 @@ import com.personalsystem.data.ProgressRepository
 /** Timetable id → week index → part → status. A part that was never pressed is To do. */
 typealias Statuses = Map<String, Map<Int, Map<Part, PartStatus>>>
 
-/** The status buttons of every shipped timetable, saved as you press them. */
+/** The status buttons of every campaign, saved as you press them. */
 class TimetableStore(
     private val progressRepository: ProgressRepository,
-    private val timetables: List<Timetable>,
+    private val timetables: () -> List<Timetable>,
 ) {
     var statuses: Statuses by mutableStateOf(load())
         private set
@@ -25,8 +25,12 @@ class TimetableStore(
     /** The status button: To do → In progress → Done → back to To do. */
     fun cycle(timetableId: String, weekIndex: Int, part: Part) {
         progressRepository.setPartStatus(timetableId, weekIndex, part, statusOf(timetableId, weekIndex, part).next())
+        reload()
+    }
+
+    fun reload() {
         statuses = load()
     }
 
-    private fun load(): Statuses = timetables.associate { it.id to progressRepository.partStatuses(it.id) }
+    private fun load(): Statuses = timetables().associate { it.id to progressRepository.partStatuses(it.id) }
 }
