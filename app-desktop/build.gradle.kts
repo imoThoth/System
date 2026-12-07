@@ -34,6 +34,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
+            modules("java.instrument", "java.sql", "jdk.unsupported")
             packageName = "system-app"
             packageVersion = providers.gradleProperty("appVersion").get()
             description = "To-do list, learning timetables, a task timer and self development in one system."
