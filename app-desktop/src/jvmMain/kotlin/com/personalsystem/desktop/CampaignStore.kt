@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.personalsystem.core.CampaignBuilder
 import com.personalsystem.core.CampaignDraft
+import com.personalsystem.core.CampaignMap
 import com.personalsystem.core.CampaignRules
 import com.personalsystem.core.CampaignRun
 import com.personalsystem.core.CampaignSource
@@ -26,6 +27,8 @@ class CampaignStore(
     private val clearStatuses: (campaignId: String) -> Unit,
     private val today: () -> Long,
     private val newId: () -> String = { "c-" + UUID.randomUUID() },
+    private val onCompleted: (campaignId: String, firstDay: Long) -> Unit = { _, _ -> },
+    private val onArchived: (campaignId: String, firstDay: Long) -> Unit = { _, _ -> },
 ) {
     var live by mutableStateOf(emptyList<Timetable>()); private set
     var archived by mutableStateOf(emptyList<Timetable>()); private set
@@ -43,8 +46,8 @@ class CampaignStore(
             val run = runs[t.id]
             if (run?.archived == true || run?.completedOn != null) return@forEach
             when (CampaignRules.state(t, statusesOf(t.id), day)) {
-                CampaignState.COMPLETED -> repo.complete(t.id, day)
-                CampaignState.FAILED -> repo.archive(t.id, day)
+                CampaignState.COMPLETED -> { repo.complete(t.id, day); onCompleted(t.id, CampaignMap.firstDay(t) ?: day) }
+                CampaignState.FAILED -> { repo.archive(t.id, day); onArchived(t.id, CampaignMap.firstDay(t) ?: day) }
                 else -> Unit
             }
         }

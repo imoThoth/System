@@ -179,13 +179,13 @@ private fun Sessions(task: Task, now: Long, timeOfDay: (Long) -> String, onDelet
 
 internal fun linkLabel(link: TaskLink, titles: Map<String, String>): String = when (link) {
     TaskLink.Standalone -> "Side quest"
-    is TaskLink.SelfDevelopment -> "Skill tree"
+    is TaskLink.SelfDevelopment -> titles[link.itemId] ?: "Self development"
     is TaskLink.Timetable -> "${titles[link.timetableId] ?: link.timetableId} · ${link.part.name.lowercase().replaceFirstChar(Char::uppercase)}"
 }
 
 private fun rewardTarget(link: TaskLink, titles: Map<String, String>): String = when (link) {
     TaskLink.Standalone -> ""
-    is TaskLink.SelfDevelopment -> " on the skill tree"
+    is TaskLink.SelfDevelopment -> " on ${titles[link.itemId] ?: "self development"}"
     is TaskLink.Timetable -> " on ${titles[link.timetableId] ?: link.timetableId}'s ${link.part.name.lowercase()}"
 }
 

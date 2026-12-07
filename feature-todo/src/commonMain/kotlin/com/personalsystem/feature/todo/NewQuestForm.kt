@@ -65,7 +65,7 @@ internal fun NewQuestForm(
             }
 
             Labeled("Link to") {
-                GameSegmented(listOf("Side quest", "Campaign", "Skill tree"), draft.linkKind.ordinal, { i ->
+                GameSegmented(listOf("Side quest", "Campaign", "Self development"), draft.linkKind.ordinal, { i ->
                     edit { it.copy(linkKind = LinkKind.entries[i]) }
                 })
             }
@@ -93,7 +93,7 @@ internal fun NewQuestForm(
 
                 LinkKind.SELF_DEVELOPMENT -> LinkBox {
                     if (skillItems.isEmpty()) {
-                        GameText("The skill tree arrives in phase 3. Until then, link to a campaign or make it a side quest.", color = GameColors.Muted)
+                        GameText("No self development items yet. Add one on the Self development page, or link to a campaign.", color = GameColors.Muted)
                     }
                     skillItems.forEach { (id, itemName) ->
                         GameButton(itemName, { edit { it.copy(itemId = id) } }, Modifier.fillMaxWidth(),
@@ -145,7 +145,7 @@ internal fun NewQuestForm(
 private fun rewardTarget(d: QuestDraft): String = when (d.linkKind) {
     LinkKind.SIDE_QUEST -> ""
     LinkKind.TIMETABLE -> d.part?.let { " to ${it.name.lowercase().replaceFirstChar(Char::uppercase)}" } ?: ""
-    LinkKind.SELF_DEVELOPMENT -> " to the skill tree"
+    LinkKind.SELF_DEVELOPMENT -> " to self development"
 }
 
 @Composable

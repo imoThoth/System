@@ -79,4 +79,20 @@ class CampaignStoreTest {
         assertEquals(1, store.create(draft(100).copy(title = "")).size)
         assertEquals(2, store.live.size)
     }
+
+    @Test
+    fun completingAndArchivingAreReportedWithTheirFirstDay() {
+        val seen = mutableListOf<String>()
+        val s = CampaignStore(
+            sources = listOf(shipped), repo = repo,
+            statusesOf = { statuses[it].orEmpty() }, clearStatuses = { statuses.remove(it) },
+            today = { day },
+            onCompleted = { id, first -> seen += "done:$id:$first" },
+            onArchived = { id, first -> seen += "lost:$id:$first" },
+        )
+        finish("a")
+        day = 135
+        s.refresh()
+        assertEquals(listOf("done:a:100", "lost:b:100"), seen)
+    }
 }

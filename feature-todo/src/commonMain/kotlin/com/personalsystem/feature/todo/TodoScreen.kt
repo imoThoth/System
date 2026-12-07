@@ -170,7 +170,7 @@ internal data class LinkLook(val label: String, val color: Color, val tint: Colo
 
 internal fun describe(link: TaskLink, titles: Map<String, String>): LinkLook = when (link) {
     TaskLink.Standalone -> LinkLook("Side quest", Color(0xFF8A8A84), GameColors.Track)
-    is TaskLink.SelfDevelopment -> LinkLook("Skill tree · ${link.itemId}", GameColors.Teal, Color(0xFFD8F3EC))
+    is TaskLink.SelfDevelopment -> LinkLook(titles[link.itemId] ?: "Self development", GameColors.Teal, Color(0xFFD8F3EC))
     is TaskLink.Timetable -> {
         val title = titles[link.timetableId] ?: link.timetableId
         when (link.part) {

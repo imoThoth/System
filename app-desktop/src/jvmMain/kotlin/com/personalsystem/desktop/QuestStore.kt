@@ -75,6 +75,11 @@ class QuestStore(
         completion = Completion(next, reward, xpBefore, progress.xp)
     }
 
+    /** Re-reads XP after something outside the quests changed it: a campaign bonus or loss, a check-in. */
+    fun reloadProgress() {
+        progress = progressRepository.progress()
+    }
+
     fun dismissCompletion() {
         completion = null
     }

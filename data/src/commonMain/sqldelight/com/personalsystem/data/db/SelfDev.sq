@@ -1,0 +1,105 @@
+-- Types you add in the app. The starting types (Habits, Goals, Reflection, Books, Courses) live in core.
+CREATE TABLE item_type (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    measure TEXT NOT NULL,
+    color_hex INTEGER NOT NULL,
+    step_name TEXT NOT NULL,
+    CHECK (measure IN ('STEPS', 'CHECK_INS', 'MINUTES'))
+);
+
+CREATE TABLE type_field (
+    type_id TEXT NOT NULL REFERENCES item_type(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    field_key TEXT NOT NULL,
+    label TEXT NOT NULL,
+    PRIMARY KEY (type_id, position)
+);
+
+-- type_id has no FK, because the starting types aren't in item_type.
+CREATE TABLE item (
+    id TEXT NOT NULL PRIMARY KEY,
+    type_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    frequency TEXT,
+    from_hour INTEGER,
+    until_hour INTEGER,
+    target_minutes INTEGER,
+    CHECK (frequency IS NULL OR frequency IN ('DAILY', 'HOURLY')),
+    CHECK (frequency IS NOT 'HOURLY' OR (from_hour IS NOT NULL AND until_hour IS NOT NULL))
+);
+
+CREATE TABLE item_field (
+    item_id TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+    field_key TEXT NOT NULL,
+    field_value TEXT NOT NULL,
+    PRIMARY KEY (item_id, field_key)
+);
+
+CREATE TABLE step (
+    item_id TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    record TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (item_id, position),
+    CHECK (status IN ('TODO', 'IN_PROGRESS', 'DONE'))
+);
+
+-- hour is 0 for a daily habit.
+CREATE TABLE check_in (
+    item_id TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+    day INTEGER NOT NULL,
+    hour INTEGER NOT NULL,
+    PRIMARY KEY (item_id, day, hour),
+    CHECK (hour BETWEEN 0 AND 23)
+);
+
+selectTypes:
+SELECT * FROM item_type ORDER BY name;
+
+typeFields:
+SELECT * FROM type_field WHERE type_id = ? ORDER BY position;
+
+insertType:
+INSERT INTO item_type (id, name, measure, color_hex, step_name) VALUES (?, ?, ?, ?, ?);
+
+insertTypeField:
+INSERT INTO type_field (type_id, position, field_key, label) VALUES (?, ?, ?, ?);
+
+selectItems:
+SELECT * FROM item ORDER BY title;
+
+fieldsFor:
+SELECT * FROM item_field WHERE item_id = ?;
+
+stepsFor:
+SELECT * FROM step WHERE item_id = ? ORDER BY position;
+
+insertItemIfNew:
+INSERT OR IGNORE INTO item (id, type_id, title, frequency, from_hour, until_hour, target_minutes)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+updateItem:
+UPDATE item SET title = ?, frequency = ?, from_hour = ?, until_hour = ?, target_minutes = ? WHERE id = ?;
+
+clearFields:
+DELETE FROM item_field WHERE item_id = ?;
+
+insertField:
+INSERT INTO item_field (item_id, field_key, field_value) VALUES (?, ?, ?);
+
+clearSteps:
+DELETE FROM step WHERE item_id = ?;
+
+insertStep:
+INSERT INTO step (item_id, position, title, status, record) VALUES (?, ?, ?, ?, ?);
+
+checkInsFor:
+SELECT * FROM check_in WHERE item_id = ?;
+
+addCheckIn:
+INSERT OR IGNORE INTO check_in (item_id, day, hour) VALUES (?, ?, ?);
+
+removeCheckIn:
+DELETE FROM check_in WHERE item_id = ? AND day = ? AND hour = ?;
