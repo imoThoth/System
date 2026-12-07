@@ -29,6 +29,7 @@ import com.personalsystem.core.XpRules
 import com.personalsystem.data.CampaignRepository
 import com.personalsystem.data.DesktopDatabase
 import com.personalsystem.data.ProgressRepository
+import com.personalsystem.data.SelfDevRepository
 import com.personalsystem.feature.selfdev.SelfDevScreen
 import com.personalsystem.feature.timer.QuestComplete
 import com.personalsystem.feature.timer.TimerScreen
@@ -46,6 +47,7 @@ import com.personalsystem.ui.dottedPaper
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -87,6 +89,15 @@ fun App() {
         }
         val timetableStore = remember { TimetableStore(progressRepo) { campaignStore.live + campaignStore.archived } }
         val timetableTitles = (campaignStore.live + campaignStore.archived).associate { it.id to it.title }
+        val selfDevStore = remember {
+            SelfDevStore(
+                port = SelfDevRepository(db),
+                recordXp = { events -> progressRepo.record(events, System.currentTimeMillis()); store.reloadProgress() },
+                removeXp = { keys -> progressRepo.remove(keys); store.reloadProgress() },
+                today = { LocalDate.now().toEpochDay() },
+                hourNow = { LocalTime.now().hour },
+            )
+        }
 
         // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -168,7 +179,18 @@ fun App() {
                         onDeleteSession = store::deleteSession,
                         timeOfDay = ::timeOfDay,
                     )
-                    else -> SelfDevScreen()
+                    else -> SelfDevScreen(
+                        types = selfDevStore.types,
+                        items = selfDevStore.items,
+                        checkIns = selfDevStore.checkIns,
+                        minutes = progress.selfDevelopmentMinutes,
+                        today = LocalDate.now().toEpochDay(),
+                        canCheckIn = selfDevStore::canCheckIn,
+                        onCycleStep = selfDevStore::cycleStep,
+                        onSaveRecord = selfDevStore::saveRecord,
+                        onToggleCheckIn = selfDevStore::toggleCheckIn,
+                        onNewItem = { }, // the form arrives in step 7
+                    )
                 }
             }
         }
