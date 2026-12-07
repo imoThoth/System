@@ -74,6 +74,43 @@ Every campaign is 5 weeks on a fixed template: Roadmap → Foundations → Build
   once you've completed another campaign since it was archived.
 - **Week 4** has three review checkpoints: after 3, 7 and 14 days.
 
+## Self development
+
+Items are grouped by type. Five types come built in (Habits, Goals, Reflection, Books, Courses),
+and you can add your own with **+ New type**. A type is a template: its extra fields
+(a book's Author), what its steps are called, and how progress is measured:
+
+- **Steps**: steps Done out of the total (books, courses, goals).
+- **Check-ins**: every day, or every hour between two times. For an hourly habit, every hour
+  must be checked in for the day to count. Missing a day resets the streak to 0.
+- **Minutes**: time from finished linked quests against a target.
+
+Quests can link to an item; when one finishes, its minutes go to that item.
+
+Ports and adapters, as with campaigns: core owns the rules (`SelfDev`, `Habit`, `Reminders`)
+and the `SelfDevPort` and `Notifier` ports. `SelfDevRepository` (SQLite) and `DesktopNotifier`
+(`notify-send`) are the desktop adapters.
+
+### Reminders
+
+While the app is running: an hourly habit gets a notification at the start of each hour in its
+window, and a last call at :50 if it isn't checked in. A daily habit is reminded from 20:00.
+
+## XP
+
+| Source | XP |
+|---|---|
+| Finished quest | 1 per minute |
+| Daily check-in | 10 |
+| Hourly check-in | 2 per hour |
+| Streak milestone | +25 every 7th day in a row |
+| Step Done | 25 |
+| Campaign complete | 200 |
+
+Each reward has a key and is recorded once in a ledger, so nothing can be farmed.
+Undoing a check-in takes its XP back. When a campaign misses its deadline, the XP from quests
+linked to it is lost, once per run, and bringing the campaign back doesn't return it.
+
 ### Shipping a campaign as a module
 
 1. Add a module under `timetables/` with an object built with `CampaignBuilder.build(...)`
