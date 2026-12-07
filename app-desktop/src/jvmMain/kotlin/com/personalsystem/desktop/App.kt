@@ -1,15 +1,9 @@
 package com.personalsystem.desktop
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,13 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.personalsystem.core.Levels
-import com.personalsystem.core.Progress
 import com.personalsystem.core.Reminders
-import com.personalsystem.core.Task
-import com.personalsystem.core.Timetable
 import com.personalsystem.core.XpRules
 import com.personalsystem.data.CampaignRepository
 import com.personalsystem.data.DesktopDatabase
@@ -35,15 +24,10 @@ import com.personalsystem.feature.selfdev.SelfDevScreen
 import com.personalsystem.feature.timer.QuestComplete
 import com.personalsystem.feature.timer.TimerScreen
 import com.personalsystem.feature.timetable.TimetableScreen
+import com.personalsystem.feature.today.TodayScreen
 import com.personalsystem.feature.todo.TodoScreen
-import com.personalsystem.ui.GameBar
-import com.personalsystem.ui.GameCard
-import com.personalsystem.ui.GameChip
-import com.personalsystem.ui.GameColors
-import com.personalsystem.ui.GameText
 import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameTopBar
-import com.personalsystem.ui.SectionTitle
 import com.personalsystem.ui.dottedPaper
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -102,6 +86,21 @@ fun App() {
         }
         // Titles for quest links: campaigns and self development items.
         val linkTitles = timetableTitles + selfDevStore.items.associate { it.id to it.title }
+        // The player: streak from any XP, badges, today's log.
+        val notifier = remember { DesktopNotifier() }
+        val playerStore = remember {
+            PlayerStore(
+                progress = progressRepo,
+                notifier = notifier,
+                clock = System::currentTimeMillis,
+                epochDayOf = { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() },
+                startOfDay = { LocalDate.ofEpochDay(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() },
+            )
+        }
+        LaunchedEffect(progress.xp) {
+            playerStore.refresh()
+            delay(60_000)
+        }
 
         // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -113,7 +112,6 @@ fun App() {
             }
         }
         // Habit reminders: checked every 30 seconds, each one shown once.
-        val notifier = remember { DesktopNotifier() }
         val sentReminders = remember { mutableSetOf<String>() }
         LaunchedEffect(Unit) {
             while (true) {
@@ -134,7 +132,7 @@ fun App() {
         }
 
         Column(Modifier.fillMaxSize().dottedPaper()) {
-            GameTopBar(sections, selected, { selected = it }, streakDays = store.streakDays, level = Levels.level(progress.xp))
+            GameTopBar(sections, selected, { selected = it }, streakDays = playerStore.streak, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val done = store.completion
                 if (done != null) {
@@ -154,7 +152,24 @@ fun App() {
                         onClose = store::dismissCompletion,
                     )
                 } else when (selected) {
-                    0 -> TodayScreen(progress, store.running, linkTitles, campaignStore.live, now) { id -> timerQuestId = id; selected = 3 }
+                    0 -> TodayScreen(
+                        motto = MOTTO,
+                        xp = progress.xp,
+                        streak = playerStore.streak,
+                        todayXp = playerStore.todayXp,
+                        earnedBadges = playerStore.badges,
+                        running = store.running,
+                        quests = store.quests,
+                        campaigns = campaignStore.live,
+                        statuses = timetableStore.statuses,
+                        log = playerStore.todayLog,
+                        titles = linkTitles + store.quests.associate { it.id to it.name },
+                        now = now,
+                        today = LocalDate.now().toEpochDay(),
+                        timeOfDay = ::timeOfDay,
+                        onOpenQuest = { id -> timerQuestId = id; selected = 3 },
+                        onOpenTimetable = { selected = 2 },
+                    )
                     1 -> TodoScreen(
                         quests = store.quests,
                         timetableTitles = timetableTitles,
@@ -208,38 +223,6 @@ fun App() {
                         onCreateItem = selfDevStore::saveItem,
                         onCreateType = selfDevStore::createType,
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodayScreen(
-    progress: Progress,
-    running: Task?,
-    titles: Map<String, String>,
-    campaigns: List<Timetable>,
-    now: Long,
-    onOpenTimer: (String) -> Unit,
-) {
-    Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        GameCard(Modifier.width(280.dp)) {
-            GameChip("Level ${Levels.level(progress.xp)}", GameColors.Grape, GameColors.White)
-            GameText("Learner", size = 20.sp)
-            GameBar(Levels.progressInLevel(progress.xp), GameColors.Grape, height = 14.dp)
-            GameText("${progress.xp} XP · ${Levels.xpToNextLevel(progress.xp)} to the next level", size = 13.sp, color = GameColors.Muted)
-            GameText("1 minute finished = 1 XP", size = 12.sp, color = GameColors.Muted)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            GameText("Today", size = 44.sp, display = true)
-            GameCard(Modifier.fillMaxWidth(), tilt = -0.6f) {
-                GameText(MOTTO, size = 17.sp)
-            }
-            GameCard(Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = 0.4f) {
-                SectionTitle("Campaigns")
-                campaigns.forEach { t ->
-                    GameText("${t.title} · ${t.weeks.size} stages · ${t.plannedHoursTotal} h", size = 15.sp)
                 }
             }
         }

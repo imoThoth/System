@@ -1,0 +1,11 @@
+-- Badges earned, kept for good. An undo later can't take one away.
+CREATE TABLE badge (
+    badge_id TEXT NOT NULL PRIMARY KEY,
+    earned_at INTEGER NOT NULL
+);
+
+insert:
+INSERT OR IGNORE INTO badge (badge_id, earned_at) VALUES (?, ?);
+
+selectAll:
+SELECT * FROM badge ORDER BY earned_at;

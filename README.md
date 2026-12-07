@@ -111,6 +111,20 @@ Each reward has a key and is recorded once in a ledger, so nothing can be farmed
 Undoing a check-in takes its XP back. When a campaign misses its deadline, the XP from quests
 linked to it is lost, once per run, and bringing the campaign back doesn't return it.
 
+## Today
+
+The first screen. On the left, the **player card**: level, rank, XP bar, streak, XP earned today,
+and badges. On the right: the motto, **today's quests** (the running one with Resume, then open
+quests due today or overdue), **this week's stage** of each live campaign, and **today's XP log**,
+newest first.
+
+- **Streak:** any day you earned XP counts (a finished quest, a check-in, a step Done, a bonus).
+  Losses don't. Today counts once it has something; until then the streak runs to yesterday.
+- **Ranks:** Learner (levels 1–4), Apprentice (5–9), Adept (10–14), Expert (15–24),
+  Master (25–49), Legend (50+).
+- **Badges:** On a roll (7 days in a row), Unstoppable (30), Legendary streak (100). Earned once
+  and kept, even if the streak later breaks. A notification shows when one unlocks.
+
 ### Shipping a campaign as a module
 
 1. Add a module under `timetables/` with an object built with `CampaignBuilder.build(...)`

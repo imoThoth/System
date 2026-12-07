@@ -19,6 +19,7 @@ kotlin {
             implementation(project(":feature-timer"))
             implementation(project(":feature-timetable"))
             implementation(project(":feature-selfdev"))
+            implementation(project(":feature-today"))
             implementation(project(":timetables:courier"))
         }
         jvmTest.dependencies {
