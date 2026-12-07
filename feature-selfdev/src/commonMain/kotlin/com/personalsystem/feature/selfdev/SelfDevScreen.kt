@@ -52,6 +52,10 @@ import com.personalsystem.ui.SectionTitle
  * Self development: items grouped by type in the sidebar, and the selected item's page.
  * [checkIns] is item id → day → hours. [minutes] is item id → minutes from finished linked quests.
  */
+/**
+ * Self development: items grouped by type in the sidebar, and the selected item's page or a form.
+ * [checkIns] is item id → day → hours. [minutes] is item id → minutes from finished linked quests.
+ */
 @Composable
 fun SelfDevScreen(
     types: List<ItemType>,
@@ -63,15 +67,17 @@ fun SelfDevScreen(
     onCycleStep: (itemId: String, index: Int) -> Unit,
     onSaveRecord: (itemId: String, index: Int, record: String) -> Unit,
     onToggleCheckIn: (itemId: String, hour: Int) -> Unit,
-    onNewItem: () -> Unit,
+    onCreateItem: (SelfDevItem) -> List<String>,
+    onCreateType: (ItemType) -> List<String>,
     modifier: Modifier = Modifier,
 ) {
     var selectedId by remember { mutableStateOf(items.firstOrNull()?.id) }
+    var form by remember { mutableStateOf<String?>(null) } // null, "item" or "type"
     val selected = items.firstOrNull { it.id == selectedId } ?: items.firstOrNull()
 
     Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            GameButton("+ New item", onNewItem, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
+            GameButton("+ New item", { form = "item" }, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
             types.forEach { type ->
                 val ofType = items.filter { it.typeId == type.id }
                 GameCard(Modifier.fillMaxWidth()) {
@@ -83,10 +89,11 @@ fun SelfDevScreen(
                     ofType.forEach { item ->
                         val itemCheckIns = checkIns[item.id].orEmpty()
                         val p = SelfDev.progress(item, type, minutes[item.id] ?: 0, today, itemCheckIns)
-                        val on = item.id == selected?.id
+                        val on = form == null && item.id == selected?.id
                         Column(
                             Modifier.fillMaxWidth().background(if (on) Color(0xFFE4EAFF) else GameColors.White, RoundedCornerShape(12.dp))
-                                .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp)).clickable { selectedId = item.id }.padding(10.dp),
+                                .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp))
+                                .clickable { selectedId = item.id; form = null }.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             GameText(item.title, size = 15.sp, weight = FontWeight.Black)
@@ -99,13 +106,24 @@ fun SelfDevScreen(
         }
 
         val type = selected?.let { s -> types.firstOrNull { it.id == s.typeId } }
-        if (selected == null || type == null) {
-            GameCard(Modifier.weight(1f)) {
+        when {
+            form == "item" -> NewItemForm(
+                types = types,
+                onSave = { item -> onCreateItem(item).also { if (it.isEmpty()) form = null } },
+                onNewType = { form = "type" },
+                onCancel = { form = null },
+                modifier = Modifier.weight(1f),
+            )
+            form == "type" -> NewTypeForm(
+                onSave = { t -> onCreateType(t).also { if (it.isEmpty()) form = "item" } },
+                onCancel = { form = "item" },
+                modifier = Modifier.weight(1f),
+            )
+            selected == null || type == null -> GameCard(Modifier.weight(1f)) {
                 GameText("Nothing here yet", size = 30.sp, display = true)
                 GameText("Press + New item to add a habit, a book, a course or anything else.", color = GameColors.Muted)
             }
-        } else {
-            ItemPage(
+            else -> ItemPage(
                 item = selected,
                 type = type,
                 checkIns = checkIns[selected.id].orEmpty(),

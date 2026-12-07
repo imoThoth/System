@@ -189,7 +189,8 @@ fun App() {
                         onCycleStep = selfDevStore::cycleStep,
                         onSaveRecord = selfDevStore::saveRecord,
                         onToggleCheckIn = selfDevStore::toggleCheckIn,
-                        onNewItem = { }, // the form arrives in step 7
+                        onCreateItem = selfDevStore::saveItem,
+                        onCreateType = selfDevStore::createType,
                     )
                 }
             }
