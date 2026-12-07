@@ -159,4 +159,37 @@ class RepositoryTest {
         progress.recordLoss("courier-gxbiq", firstDay = 200, at = 4)
         assertEquals(10, progress.progress().xp)
     }
+
+    @Test
+    fun activityCountsQuestsAndXpEventsButNotLosses() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)
+        tasks.save(done)
+        val questAt = progress.rewardTimes().single()
+        progress.record(listOf(XpEvent("habit:read:5", 10)), at = questAt + 10)
+        progress.recordLoss("courier-gxbiq", firstDay = 100, at = questAt + 20)
+        assertEquals(listOf(questAt, questAt + 10), progress.activityTimes().sorted())
+    }
+
+    @Test
+    fun theLogShowsGainsAndLossesNewestFirst() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)
+        tasks.save(done)
+        val questAt = progress.rewardTimes().single()
+        progress.record(listOf(XpEvent("habit:read:5", 10)), at = questAt + 10)
+        progress.recordLoss("courier-gxbiq", firstDay = 100, at = questAt + 20)
+
+        val all = progress.log(from = questAt)
+        assertEquals(listOf("lost:courier-gxbiq:100", "habit:read:5", "quest:t1"), all.map { it.key })
+        assertEquals(listOf(-45L, 10L, 45L), all.map { it.xp })
+
+        val later = progress.log(from = questAt + 1)
+        assertEquals(listOf("lost:courier-gxbiq:100", "habit:read:5"), later.map { it.key })
+    }
+
+    @Test
+    fun aBadgeIsAwardedOnce() {
+        assertEquals(listOf("streak-7"), progress.awardBadges(listOf("streak-7"), at = 1))
+        assertEquals(emptyList(), progress.awardBadges(listOf("streak-7"), at = 2))
+        assertEquals(mapOf("streak-7" to 1L), progress.earnedBadges())
+    }
 }

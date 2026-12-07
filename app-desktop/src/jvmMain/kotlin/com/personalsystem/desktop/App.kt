@@ -102,6 +102,21 @@ fun App() {
         }
         // Titles for quest links: campaigns and self development items.
         val linkTitles = timetableTitles + selfDevStore.items.associate { it.id to it.title }
+        // The player: streak from any XP, badges, today's log.
+        val notifier = remember { DesktopNotifier() }
+        val playerStore = remember {
+            PlayerStore(
+                progress = progressRepo,
+                notifier = notifier,
+                clock = System::currentTimeMillis,
+                epochDayOf = { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() },
+                startOfDay = { LocalDate.ofEpochDay(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() },
+            )
+        }
+        LaunchedEffect(progress.xp) {
+            playerStore.refresh()
+            delay(60_000)
+        }
 
         // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -113,7 +128,6 @@ fun App() {
             }
         }
         // Habit reminders: checked every 30 seconds, each one shown once.
-        val notifier = remember { DesktopNotifier() }
         val sentReminders = remember { mutableSetOf<String>() }
         LaunchedEffect(Unit) {
             while (true) {
@@ -134,7 +148,7 @@ fun App() {
         }
 
         Column(Modifier.fillMaxSize().dottedPaper()) {
-            GameTopBar(sections, selected, { selected = it }, streakDays = store.streakDays, level = Levels.level(progress.xp))
+            GameTopBar(sections, selected, { selected = it }, streakDays = playerStore.streak, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val done = store.completion
                 if (done != null) {

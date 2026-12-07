@@ -4,6 +4,7 @@ import com.personalsystem.core.Part
 import com.personalsystem.core.PartStatus
 import com.personalsystem.core.Progress
 import com.personalsystem.core.Reward
+import com.personalsystem.core.XpEntry
 import com.personalsystem.core.XpEvent
 import com.personalsystem.core.XpRules
 import com.personalsystem.data.db.Part_status as PartStatusRow
@@ -56,4 +57,27 @@ class ProgressRepository(private val db: SystemDatabase) {
 
     /** When each reward was earned, in epoch milliseconds. Used for the streak. */
     fun rewardTimes(): List<Long> = db.rewardQueries.selectAll().executeAsList().map { it.earned_at }
+
+    /** When XP was earned from anything: finished quests and XP events. Losses don't count. */
+    fun activityTimes(): List<Long> =
+        rewardTimes() + db.xpEventQueries.selectAll().executeAsList().map { it.earned_at }
+
+    /** Everything that earned or lost XP at or after [from] (epoch millis), newest first. */
+    fun log(from: Long): List<XpEntry> {
+        val quests = db.rewardQueries.selectAll().executeAsList().map { XpEntry(it.earned_at, "quest:${it.task_id}", it.minutes) }
+        val events = db.xpEventQueries.selectAll().executeAsList().map { XpEntry(it.earned_at, it.event_key, it.xp) }
+        val losses = db.xpEventQueries.selectLosses().executeAsList().map { XpEntry(it.lost_at, it.event_key, -it.xp) }
+        return (quests + events + losses).filter { it.at >= from }.sortedByDescending { it.at }
+    }
+
+    /** Badge id to when it was earned. */
+    fun earnedBadges(): Map<String, Long> =
+        db.badgeQueries.selectAll().executeAsList().associate { it.badge_id to it.earned_at }
+
+    /** Saves [ids] as earned. Returns only the ones that are new. */
+    fun awardBadges(ids: List<String>, at: Long): List<String> {
+        val fresh = ids - earnedBadges().keys
+        db.transaction { fresh.forEach { db.badgeQueries.insert(it, at) } }
+        return fresh
+    }
 }
