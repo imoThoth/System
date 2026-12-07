@@ -25,6 +25,7 @@ import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
 import com.personalsystem.core.Task
 import com.personalsystem.core.Timetable
+import com.personalsystem.core.XpRules
 import com.personalsystem.data.CampaignRepository
 import com.personalsystem.data.DesktopDatabase
 import com.personalsystem.data.ProgressRepository
@@ -74,6 +75,14 @@ fun App() {
                 statusesOf = progressRepo::partStatuses,
                 clearStatuses = progressRepo::clearPartStatuses,
                 today = { LocalDate.now().toEpochDay() },
+                onCompleted = { id, first ->
+                    progressRepo.record(listOf(XpRules.campaignComplete(id, first)), System.currentTimeMillis())
+                    store.reloadProgress()
+                },
+                onArchived = { id, first ->
+                    progressRepo.recordLoss(id, first, System.currentTimeMillis())
+                    store.reloadProgress()
+                },
             )
         }
         val timetableStore = remember { TimetableStore(progressRepo) { campaignStore.live + campaignStore.archived } }
