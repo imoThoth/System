@@ -147,6 +147,15 @@ The app upgrades your file the next time it starts.
 
 To retire it, undo those three steps.
 
+## Releasing
+
+1. `./gradlew clean build`: every test, plus the migration check.
+2. `XDG_DATA_HOME=/tmp/system-dev ./gradlew :app-desktop:runDistributable`: runs the app
+   exactly as it's packaged, with the trimmed Java runtime. It must open without errors.
+3. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. `gh release download vX.Y.Z --pattern "*.deb" --dir /tmp/system-deb`
+   and `sudo apt install /tmp/system-deb/*.deb`.
+
 ## Fonts
 
 Bungee and Nunito are from Google Fonts, under the SIL Open Font License. Their licences are in `licenses/`.
