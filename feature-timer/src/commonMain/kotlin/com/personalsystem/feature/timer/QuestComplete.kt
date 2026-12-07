@@ -108,7 +108,7 @@ fun QuestComplete(
 
 private fun lootLine(link: TaskLink, minutes: Long, titles: Map<String, String>): String = when (link) {
     TaskLink.Standalone -> "+$minutes XP from a side quest"
-    is TaskLink.SelfDevelopment -> "+$minutes min to the skill tree"
+    is TaskLink.SelfDevelopment -> "+$minutes min to ${titles[link.itemId] ?: "self development"}"
     is TaskLink.Timetable -> "+$minutes min to ${titles[link.timetableId] ?: link.timetableId}'s ${link.part.name.lowercase()}"
 }
 

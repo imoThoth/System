@@ -3,10 +3,10 @@ package com.personalsystem.feature.selfdev
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -204,7 +204,7 @@ private fun Steps(
 ) {
     GameCard(Modifier.fillMaxWidth(), background = Color(0xFFFFF9EC)) {
         SectionTitle("Route")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item.steps.forEachIndexed { i, s ->
                 val done = s.status == PartStatus.DONE
                 Box(
@@ -268,7 +268,7 @@ private fun CheckIns(
         }
         is Frequency.Hourly -> GameCard(Modifier.fillMaxWidth()) {
             SectionTitle("Today: every hour from ${f.fromHour}:00 to ${f.untilHour}:00")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 f.hours.forEach { h ->
                     val done = h in todays
                     val open = canCheckIn(item, h)
@@ -294,7 +294,7 @@ private fun CheckIns(
 
     GameCard(Modifier.fillMaxWidth(), background = Color(0xFFFFF9EC)) {
         SectionTitle("Last 14 days")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             (13 downTo 0).forEach { back ->
                 val d = today - back
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {

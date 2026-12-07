@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personalsystem.core.Levels
 import com.personalsystem.core.Progress
+import com.personalsystem.core.Reminders
 import com.personalsystem.core.Task
 import com.personalsystem.core.Timetable
 import com.personalsystem.core.XpRules
@@ -47,6 +48,7 @@ import com.personalsystem.ui.dottedPaper
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -98,6 +100,8 @@ fun App() {
                 hourNow = { LocalTime.now().hour },
             )
         }
+        // Titles for quest links: campaigns and self development items.
+        val linkTitles = timetableTitles + selfDevStore.items.associate { it.id to it.title }
 
         // One clock for the whole app. Each tick also lets the store finish a quest that reached 0.
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -106,6 +110,18 @@ fun App() {
                 now = System.currentTimeMillis()
                 store.tick()
                 delay(250)
+            }
+        }
+        // Habit reminders: checked every 30 seconds, each one shown once.
+        val notifier = remember { DesktopNotifier() }
+        val sentReminders = remember { mutableSetOf<String>() }
+        LaunchedEffect(Unit) {
+            while (true) {
+                val t = LocalDateTime.now()
+                Reminders.due(selfDevStore.items, selfDevStore.checkIns, t.toLocalDate().toEpochDay(), t.hour, t.minute)
+                    .filter { sentReminders.add(it.key) }
+                    .forEach { notifier.notify(it.title, it.message) }
+                delay(30_000)
             }
         }
 
@@ -138,13 +154,13 @@ fun App() {
                         onClose = store::dismissCompletion,
                     )
                 } else when (selected) {
-                    0 -> TodayScreen(progress, store.running, timetableTitles, campaignStore.live, now) { id -> timerQuestId = id; selected = 3 }
+                    0 -> TodayScreen(progress, store.running, linkTitles, campaignStore.live, now) { id -> timerQuestId = id; selected = 3 }
                     1 -> TodoScreen(
                         quests = store.quests,
                         timetableTitles = timetableTitles,
                         today = LocalDate.now().toEpochDay(),
                         now = now,
-                        skillItems = emptyMap(), // the skill tree arrives in phase 3
+                        skillItems = selfDevStore.items.associate { it.id to it.title }, // the skill tree arrives in phase 3
                         onCreate = { r ->
                             store.create(r.name, r.link, r.minutes, r.dueEpochDay, r.priority, r.repeat, r.notes).id
                         },
