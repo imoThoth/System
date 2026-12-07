@@ -55,5 +55,11 @@ class CampaignRepository(private val db: SystemDatabase) : CampaignSource {
 
     fun complete(id: String, day: Long) = db.transaction { q.ensureRun(id); q.setCompleted(day, id) }
 
-    fun restart(id: String, startDay: Long) = db.transaction { q.ensureRun(id); q.restart(startDay, id) }
+    fun restart(id: String, startDay: Long) = db.transaction { q.ensureRun(id); q.restart(startDay, id); q.clearReviews(id) }
+
+    fun reviewChecks(id: String): Set<Int> = q.reviewChecks(id).executeAsList().map { it.toInt() }.toSet()
+
+    fun setReview(id: String, afterDays: Int, done: Boolean) {
+        if (done) q.checkReview(id, afterDays.toLong()) else q.uncheckReview(id, afterDays.toLong())
+    }
 }

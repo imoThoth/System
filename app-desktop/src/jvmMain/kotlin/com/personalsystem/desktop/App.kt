@@ -138,6 +138,8 @@ fun App() {
                         progress = progress,
                         today = LocalDate.now().toEpochDay(),
                         statuses = timetableStore.statuses,
+                        reviews = campaignStore.reviews,
+                        onToggleReview = campaignStore::toggleReview,
                         onCycleStatus = { id, week, part ->
                             timetableStore.cycle(id, week, part)
                             campaignStore.refresh() // a finished campaign is recorded as completed

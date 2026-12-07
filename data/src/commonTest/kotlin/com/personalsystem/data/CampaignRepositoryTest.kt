@@ -53,4 +53,15 @@ class CampaignRepositoryTest {
         assertEquals(130L, courier.startDay)
         assertEquals(120L, campaigns.runs()["kotlin"]?.completedOn)
     }
+
+    @Test
+    fun reviewTicksAreSavedAndClearedOnRestart() {
+        campaigns.setReview("courier", 3, true)
+        campaigns.setReview("courier", 7, true)
+        campaigns.setReview("courier", 7, false)
+        assertEquals(setOf(3), campaigns.reviewChecks("courier"))
+
+        campaigns.restart("courier", startDay = 200)
+        assertTrue(campaigns.reviewChecks("courier").isEmpty())
+    }
 }

@@ -24,7 +24,15 @@ object CampaignTemplate {
 
     /** Week 4's review checkpoints, in days. */
     val reviewDays = listOf(3, 7, 14)
-}
+
+    data class Review(val afterDays: Int, val what: String)
+
+    /** Week 4's review calendar. */
+    val reviews = listOf(
+        Review(3, "Review all concepts from week 2"),
+        Review(7, "Review weeks 1 and 2 with practice problems"),
+        Review(14, "Full review of everything, with self-testing on the key ideas"),
+    )}
 
 /** Core rules: a campaign has 35 days from its first day. Miss that and it fails, and its XP is lost. */
 object CampaignRules {

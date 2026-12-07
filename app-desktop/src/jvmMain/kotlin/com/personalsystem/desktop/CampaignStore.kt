@@ -29,6 +29,8 @@ class CampaignStore(
 ) {
     var live by mutableStateOf(emptyList<Timetable>()); private set
     var archived by mutableStateOf(emptyList<Timetable>()); private set
+
+    var reviews by mutableStateOf(emptyMap<String, Set<Int>>()); private set
     private var runs: Map<String, CampaignRun> = emptyMap()
 
     init { refresh() }
@@ -49,6 +51,7 @@ class CampaignStore(
         val reloaded = load(repo.runs())
         live = reloaded.filter { runs[it.id]?.archived != true }
         archived = reloaded.filter { runs[it.id]?.archived == true }
+        reviews = reloaded.associate { it.id to repo.reviewChecks(it.id) }
     }
 
     /** Saves a new campaign. Returns the problems if the draft can't be saved. */
@@ -72,6 +75,11 @@ class CampaignStore(
         if (!canBringBack(id)) return
         clearStatuses(id)
         repo.restart(id, today())
+        refresh()
+    }
+
+    fun toggleReview(id: String, afterDays: Int) {
+        repo.setReview(id, afterDays, afterDays !in reviews[id].orEmpty())
         refresh()
     }
 

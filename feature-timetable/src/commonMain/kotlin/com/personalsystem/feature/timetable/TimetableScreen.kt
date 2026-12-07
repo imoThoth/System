@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,58 +21,50 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.runtime.withFrameNanos
-import com.personalsystem.ui.GameButton
-import com.personalsystem.core.CampaignMap
-import com.personalsystem.core.Dates
-import kotlinx.coroutines.launch
-import com.personalsystem.core.Part
-import com.personalsystem.core.CampaignHours
-import com.personalsystem.core.PartStatus
 import com.personalsystem.core.CampaignDraft
+import com.personalsystem.core.CampaignHours
+import com.personalsystem.core.CampaignMap
 import com.personalsystem.core.CampaignRules
+import com.personalsystem.core.CampaignTemplate
+import com.personalsystem.core.Dates
+import com.personalsystem.core.Part
+import com.personalsystem.core.PartStatus
 import com.personalsystem.core.Progress
 import com.personalsystem.core.Timetable
 import com.personalsystem.core.isWeekDone
 import com.personalsystem.ui.GameBar
+import com.personalsystem.ui.GameButton
 import com.personalsystem.ui.GameCard
 import com.personalsystem.ui.GameChip
 import com.personalsystem.ui.GameColors
 import com.personalsystem.ui.GameText
 import com.personalsystem.ui.SectionTitle
+import kotlinx.coroutines.launch
 
-/**
- * Timetables shown as campaigns. [statuses] is timetable id → week index → part → status;
- * a missing entry means To do. [onCycleStatus] is called when a status button is pressed.
- */
-/**
- * Timetables shown as campaigns. [statuses] is timetable id → week index → part → status;
- * a missing entry means To do. [onCycleStatus] is called when a status button is pressed.
- * [onCreateCampaign] saves a new campaign and returns its problems (empty when saved).
- */
 /**
  * Timetables shown as campaigns. [statuses] is timetable id → week index → part → status;
  * a missing entry means To do. [onCycleStatus] is called when a status button is pressed.
  * [onCreateCampaign] saves a new campaign and returns its problems (empty when saved).
  * [archived] campaigns missed their deadline; [onBringBack] restarts one when [canBringBack] allows it.
+ * [reviews] is campaign id → the week 4 review checkpoints ticked, by days.
  */
 @Composable
 fun TimetableScreen(
@@ -80,7 +73,9 @@ fun TimetableScreen(
     progress: Progress,
     today: Long,
     statuses: Map<String, Map<Int, Map<Part, PartStatus>>>,
+    reviews: Map<String, Set<Int>>,
     onCycleStatus: (timetableId: String, weekIndex: Int, part: Part) -> Unit,
+    onToggleReview: (timetableId: String, afterDays: Int) -> Unit,
     onCreateCampaign: (CampaignDraft) -> List<String>,
     canBringBack: (String) -> Boolean,
     onBringBack: (String) -> Unit,
@@ -139,7 +134,16 @@ fun TimetableScreen(
                 modifier = Modifier.weight(1f),
             )
         } else if (selected != null) {
-            Campaign(selected, progress, today, statuses[selected.id].orEmpty(), { week, part -> onCycleStatus(selected.id, week, part) }, Modifier.weight(1f))
+            Campaign(
+                t = selected,
+                progress = progress,
+                today = today,
+                statuses = statuses[selected.id].orEmpty(),
+                reviewsDone = reviews[selected.id].orEmpty(),
+                onCycle = { week, part -> onCycleStatus(selected.id, week, part) },
+                onToggleReview = { days -> onToggleReview(selected.id, days) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -150,12 +154,17 @@ private fun Campaign(
     progress: Progress,
     today: Long,
     statuses: Map<Int, Map<Part, PartStatus>>,
+    reviewsDone: Set<Int>,
     onCycle: (weekIndex: Int, part: Part) -> Unit,
+    onToggleReview: (afterDays: Int) -> Unit,
     modifier: Modifier,
 ) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val stageY = remember(t.id) { mutableStateMapOf<Int, Float>() }
+    var partFilter by remember(t.id) { mutableStateOf<Part?>(null) }
+    var phaseFilter by remember(t.id) { mutableStateOf<String?>(null) }
+    val visible = CampaignMap.visibleStages(t, phaseFilter)
 
     Column(modifier.fillMaxSize().verticalScroll(scroll).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         GameCard(Modifier.fillMaxWidth(), background = GameColors.Cobalt) {
@@ -181,59 +190,77 @@ private fun Campaign(
             }
         }
 
-            var partFilter by remember(t.id) { mutableStateOf<Part?>(null) }
-            var phaseFilter by remember(t.id) { mutableStateOf<String?>(null) }
-            val visible = CampaignMap.visibleStages(t, phaseFilter)
-
-            StageMap(t, today, statuses) { i ->
-                scope.launch {
-                    if (i !in visible) {
-                        // The stage is hidden by the phase filter: show everything, then wait for the layout before scrolling.
-                        phaseFilter = null
-                        withFrameNanos { }
-                        withFrameNanos { }
-                    }
-                    stageY[i]?.let { scroll.animateScrollTo(it.toInt()) }
+        StageMap(t, today, statuses) { i ->
+            scope.launch {
+                if (i !in visible) {
+                    // The stage is hidden by the phase filter: show everything, then wait for the layout before scrolling.
+                    phaseFilter = null
+                    withFrameNanos { }
+                    withFrameNanos { }
                 }
+                stageY[i]?.let { scroll.animateScrollTo(it.toInt()) }
             }
+        }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameText("Stages", size = 22.sp, display = true, modifier = Modifier.weight(1f))
-                FilterButton("All parts", partFilter == null) { partFilter = null }
-                Part.entries.forEach { part -> FilterButton(part.label, partFilter == part) { partFilter = part } }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GameText("Stages", size = 22.sp, display = true, modifier = Modifier.weight(1f))
+            FilterButton("All parts", partFilter == null) { partFilter = null }
+            Part.entries.forEach { part -> FilterButton(part.label, partFilter == part) { partFilter = part } }
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterButton("All phases", phaseFilter == null) { phaseFilter = null }
-                t.phases.forEach { phase -> FilterButton(phase.name, phaseFilter == phase.key) { phaseFilter = phase.key } }
-            }
-         visible.forEach { i ->
-                val w = t.weeks[i]
-                val weekStatuses = statuses[i].orEmpty()
-                GameCard(
-                    Modifier.fillMaxWidth().onGloballyPositioned { stageY[i] = it.positionInParent().y },
-                    tilt = if (i % 2 == 0) -0.3f else 0.3f,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GameChip("Stage ${i + 1} · ${w.start}", GameColors.Sun)
-                        t.phases.firstOrNull { it.key == w.phaseKey }?.let { GameChip(it.name, Color(it.colorHex), GameColors.White) }
-                        if (CampaignMap.currentWeek(t, today) == i) GameChip("This week", GameColors.Tomato)
-                        if (isWeekDone(weekStatuses)) GameChip("Stage cleared!", GameColors.Mint)
+            FilterButton("All phases", phaseFilter == null) { phaseFilter = null }
+            t.phases.forEach { phase -> FilterButton(phase.name, phaseFilter == phase.key) { phaseFilter = phase.key } }
+        }
+
+        visible.forEach { i ->
+            val w = t.weeks[i]
+            val weekStatuses = statuses[i].orEmpty()
+            GameCard(
+                Modifier.fillMaxWidth().onGloballyPositioned { stageY[i] = it.positionInParent().y },
+                tilt = if (i % 2 == 0) -0.3f else 0.3f,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameChip("Stage ${i + 1} · ${w.start}", GameColors.Sun)
+                    t.phases.firstOrNull { it.key == w.phaseKey }?.let { GameChip(it.name, Color(it.colorHex), GameColors.White) }
+                    if (CampaignMap.currentWeek(t, today) == i) GameChip("This week", GameColors.Tomato)
+                    if (isWeekDone(weekStatuses)) GameChip("Stage cleared!", GameColors.Mint)
+                }
+                GameText(w.title, size = 22.sp, display = true)
+                GameText(w.context, color = GameColors.Muted)
+                if (i == 3 && t.weeks.size == CampaignRules.WEEKS) {
+                    CampaignTemplate.reviews.forEach { r ->
+                        ReviewCheck(r, r.afterDays in reviewsDone) { onToggleReview(r.afterDays) }
                     }
-                    GameText(w.title, size = 22.sp, display = true)
-                    GameText(w.context, color = GameColors.Muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Part.entries.filter { partFilter == null || it == partFilter }.forEach { part ->
-                            StatusButton(
-                                part = part,
-                                hours = w.hours[part] ?: 0,
-                                status = weekStatuses[part] ?: PartStatus.TODO,
-                                modifier = Modifier.weight(1f),
-                            ) { onCycle(i, part) }
-                        }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Part.entries.filter { partFilter == null || it == partFilter }.forEach { part ->
+                        StatusButton(
+                            part = part,
+                            hours = w.hours[part] ?: 0,
+                            status = weekStatuses[part] ?: PartStatus.TODO,
+                            modifier = Modifier.weight(1f),
+                        ) { onCycle(i, part) }
                     }
                 }
             }
+        }
+    }
+}
 
+/** One week 4 review checkpoint: a tick box and what to review. */
+@Composable
+private fun ReviewCheck(review: CampaignTemplate.Review, done: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clickable(role = Role.Checkbox, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(24.dp).background(if (done) GameColors.Leaf else GameColors.White, RoundedCornerShape(6.dp))
+                .border(2.dp, GameColors.Ink, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) { if (done) GameText("✓", color = GameColors.White, weight = FontWeight.Black) }
+        GameText("After ${review.afterDays} days: ${review.what}", weight = if (done) FontWeight.Normal else FontWeight.Bold)
     }
 }
 

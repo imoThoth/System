@@ -53,3 +53,22 @@ UPDATE campaign_run SET completed_on = ? WHERE campaign_id = ?;
 
 restart:
 UPDATE campaign_run SET start_day = ?, archived_on = NULL, completed_on = NULL WHERE campaign_id = ?;
+
+-- Week 4 review ticks, for any campaign (no FK, so shipped ids work too).
+CREATE TABLE review_check (
+    campaign_id TEXT NOT NULL,
+    after_days INTEGER NOT NULL,
+    PRIMARY KEY (campaign_id, after_days)
+);
+
+reviewChecks:
+SELECT after_days FROM review_check WHERE campaign_id = ?;
+
+checkReview:
+INSERT OR IGNORE INTO review_check(campaign_id, after_days) VALUES (?, ?);
+
+uncheckReview:
+DELETE FROM review_check WHERE campaign_id = ? AND after_days = ?;
+
+clearReviews:
+DELETE FROM review_check WHERE campaign_id = ?;
