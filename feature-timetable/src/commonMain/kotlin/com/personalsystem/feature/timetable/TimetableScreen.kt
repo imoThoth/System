@@ -47,6 +47,7 @@ import com.personalsystem.core.Part
 import com.personalsystem.core.CampaignHours
 import com.personalsystem.core.PartStatus
 import com.personalsystem.core.CampaignDraft
+import com.personalsystem.core.CampaignRules
 import com.personalsystem.core.Progress
 import com.personalsystem.core.Timetable
 import com.personalsystem.core.isWeekDone
@@ -66,14 +67,23 @@ import com.personalsystem.ui.SectionTitle
  * a missing entry means To do. [onCycleStatus] is called when a status button is pressed.
  * [onCreateCampaign] saves a new campaign and returns its problems (empty when saved).
  */
+/**
+ * Timetables shown as campaigns. [statuses] is timetable id → week index → part → status;
+ * a missing entry means To do. [onCycleStatus] is called when a status button is pressed.
+ * [onCreateCampaign] saves a new campaign and returns its problems (empty when saved).
+ * [archived] campaigns missed their deadline; [onBringBack] restarts one when [canBringBack] allows it.
+ */
 @Composable
 fun TimetableScreen(
     timetables: List<Timetable>,
+    archived: List<Timetable>,
     progress: Progress,
     today: Long,
     statuses: Map<String, Map<Int, Map<Part, PartStatus>>>,
     onCycleStatus: (timetableId: String, weekIndex: Int, part: Part) -> Unit,
     onCreateCampaign: (CampaignDraft) -> List<String>,
+    canBringBack: (String) -> Boolean,
+    onBringBack: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedId by remember { mutableStateOf(timetables.firstOrNull()?.id) }
@@ -81,24 +91,44 @@ fun TimetableScreen(
     val selected = timetables.firstOrNull { it.id == selectedId } ?: timetables.firstOrNull()
 
     Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        GameCard(Modifier.width(280.dp)) {
-            SectionTitle("Campaigns")
-            if (timetables.isEmpty()) GameText("No campaigns yet.", color = GameColors.Muted)
-            timetables.forEach { t ->
-                val doneMinutes = CampaignHours.totalMinutes(t, statuses[t.id].orEmpty()) { progress.minutesFor(t.id, it) }
-                val doneHours = doneMinutes / 60f
-                val on = !creating && t.id == selected?.id
-                Column(
-                    Modifier.fillMaxWidth().background(if (on) Color(0xFFE4EAFF) else GameColors.White, RoundedCornerShape(12.dp))
-                        .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp)).clickable { selectedId = t.id; creating = false }.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    GameText(t.title, size = 15.sp, weight = FontWeight.Black)
-                    GameBar(doneHours / t.plannedHoursTotal, GameColors.Cobalt, height = 10.dp, track = GameColors.White)
-                    GameText("${t.weeks.size} stages · ${hoursText(doneMinutes)} / ${t.plannedHoursTotal} h", size = 12.sp, color = GameColors.Muted)
+        Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            GameCard(Modifier.fillMaxWidth()) {
+                SectionTitle("Campaigns")
+                if (timetables.isEmpty()) GameText("No campaigns yet.", color = GameColors.Muted)
+                timetables.forEach { t ->
+                    val doneMinutes = CampaignHours.totalMinutes(t, statuses[t.id].orEmpty()) { progress.minutesFor(t.id, it) }
+                    val doneHours = doneMinutes / 60f
+                    val on = !creating && t.id == selected?.id
+                    Column(
+                        Modifier.fillMaxWidth().background(if (on) Color(0xFFE4EAFF) else GameColors.White, RoundedCornerShape(12.dp))
+                            .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp)).clickable { selectedId = t.id; creating = false }.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        GameText(t.title, size = 15.sp, weight = FontWeight.Black)
+                        GameBar(doneHours / t.plannedHoursTotal, GameColors.Cobalt, height = 10.dp, track = GameColors.White)
+                        GameText("${t.weeks.size} stages · ${hoursText(doneMinutes)} / ${t.plannedHoursTotal} h", size = 12.sp, color = GameColors.Muted)
+                    }
+                }
+                GameButton("+ New campaign", { creating = true }, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
+            }
+
+            if (archived.isNotEmpty()) {
+                GameCard(Modifier.fillMaxWidth(), background = GameColors.Track) {
+                    SectionTitle("Archived")
+                    archived.forEach { t ->
+                        Column(
+                            Modifier.fillMaxWidth().background(GameColors.White, RoundedCornerShape(12.dp))
+                                .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp)).padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            GameText(t.title, size = 15.sp, weight = FontWeight.Black, color = GameColors.Muted)
+                            GameText("Missed the deadline", size = 12.sp, color = GameColors.Muted)
+                            if (canBringBack(t.id)) GameButton("Bring back", { onBringBack(t.id) }, background = GameColors.Mint)
+                            else GameChip("Complete a campaign to unlock", GameColors.Track)
+                        }
+                    }
                 }
             }
-            GameButton("+ New campaign", { creating = true }, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
         }
 
         if (creating) {
@@ -129,7 +159,14 @@ private fun Campaign(
 
     Column(modifier.fillMaxSize().verticalScroll(scroll).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         GameCard(Modifier.fillMaxWidth(), background = GameColors.Cobalt) {
-            GameChip("Campaign", GameColors.Sun)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GameChip("Campaign", GameColors.Sun)
+                val deadline = CampaignRules.deadline(t)
+                when {
+                    CampaignRules.isComplete(t, statuses) -> GameChip("Campaign complete!", GameColors.Mint)
+                    deadline != null && today < deadline -> GameChip("${deadline - today} days left", GameColors.Tomato)
+                }
+            }
             GameText(t.title, size = 30.sp, color = GameColors.White, display = true)
             GameText(t.subtitle, color = Color(0xFFDCE4FF))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

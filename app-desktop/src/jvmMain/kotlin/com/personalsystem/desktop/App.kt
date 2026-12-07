@@ -134,6 +134,7 @@ fun App() {
                     )
                     2 -> TimetableScreen(
                         timetables = campaignStore.live,
+                        archived = campaignStore.archived,
                         progress = progress,
                         today = LocalDate.now().toEpochDay(),
                         statuses = timetableStore.statuses,
@@ -142,6 +143,8 @@ fun App() {
                             campaignStore.refresh() // a finished campaign is recorded as completed
                         },
                         onCreateCampaign = { draft -> campaignStore.create(draft).also { timetableStore.reload() } },
+                        canBringBack = campaignStore::canBringBack,
+                        onBringBack = { id -> campaignStore.bringBack(id); timetableStore.reload() },
                     )
                     3 -> TimerScreen(
                         quests = store.quests,
