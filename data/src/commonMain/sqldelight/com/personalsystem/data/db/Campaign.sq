@@ -72,3 +72,6 @@ DELETE FROM review_check WHERE campaign_id = ? AND after_days = ?;
 
 clearReviews:
 DELETE FROM review_check WHERE campaign_id = ?;
+
+archivedIds:
+SELECT campaign_id FROM campaign_run WHERE archived_on IS NOT NULL;

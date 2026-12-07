@@ -1,0 +1,17 @@
+-- XP earned outside quest minutes: check-ins, streak bonuses, steps, campaign bonuses.
+-- The key makes each one count once; INSERT OR IGNORE means recording it again changes nothing.
+CREATE TABLE xp_event (
+    event_key TEXT NOT NULL PRIMARY KEY,
+    xp INTEGER NOT NULL,
+    earned_at INTEGER NOT NULL,
+    CHECK (xp > 0)
+);
+
+insert:
+INSERT OR IGNORE INTO xp_event (event_key, xp, earned_at) VALUES (?, ?, ?);
+
+remove:
+DELETE FROM xp_event WHERE event_key = ?;
+
+selectAll:
+SELECT * FROM xp_event ORDER BY earned_at;

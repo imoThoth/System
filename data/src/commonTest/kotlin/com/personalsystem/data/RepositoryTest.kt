@@ -5,6 +5,7 @@ import com.personalsystem.core.PartStatus
 import com.personalsystem.core.Priority
 import com.personalsystem.core.Task
 import com.personalsystem.core.TaskLink
+import com.personalsystem.core.XpEvent
 import com.personalsystem.data.db.Task as TaskRow
 import java.nio.file.Files
 import kotlin.test.Test
@@ -127,5 +128,32 @@ class RepositoryTest {
         progress.setPartStatus("courier-gxbiq", 0, Part.THEORY, PartStatus.DONE)
         progress.clearPartStatuses("courier-gxbiq")
         assertTrue(progress.partStatuses("courier-gxbiq").isEmpty())
+    }
+
+    @Test
+    fun xpEventsCountOnce() {
+        progress.record(listOf(XpEvent("habit:read:5", 10), XpEvent("step:book:1", 25)), at = 1)
+        progress.record(listOf(XpEvent("habit:read:5", 10)), at = 2) // same key again
+        assertEquals(35, progress.progress().xp)
+    }
+
+    @Test
+    fun removingAnEventTakesItsXpOff() {
+        progress.record(listOf(XpEvent("habit:read:5", 10), XpEvent("streak:read:5", 25)), at = 1)
+        progress.remove(listOf("habit:read:5", "streak:read:5"))
+        assertEquals(0, progress.progress().xp)
+    }
+
+    @Test
+    fun anArchivedCampaignLosesItsQuestXpButKeepsOtherXp() {
+        val (done, _) = newTask().start("s1", 0).tick(45 * MIN)  // 45 min linked to courier-gxbiq
+        tasks.save(done)
+        progress.record(listOf(XpEvent("habit:read:5", 10)), at = 1)
+        assertEquals(55, progress.progress().xp)
+
+        CampaignRepository(db).archive("courier-gxbiq", day = 100)
+        val after = progress.progress()
+        assertEquals(10, after.xp)
+        assertEquals(45, after.minutesFor("courier-gxbiq", Part.PRACTICAL)) // history kept
     }
 }
