@@ -13,3 +13,6 @@ INSERT OR REPLACE INTO part_status (timetable_id, week_index, part, status) VALU
 
 selectForTimetable:
 SELECT * FROM part_status WHERE timetable_id = ?;
+
+clearForTimetable:
+DELETE FROM part_status WHERE timetable_id = ?;

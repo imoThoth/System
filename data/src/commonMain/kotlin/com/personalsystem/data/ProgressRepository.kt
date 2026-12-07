@@ -26,6 +26,11 @@ class ProgressRepository(private val db: SystemDatabase) {
         db.partStatusQueries.set(PartStatusRow(timetableId, weekIndex.toLong(), part.name, status.name))
     }
 
+    /** Every part back to To do. Used when an archived campaign is brought back. */
+    fun clearPartStatuses(timetableId: String) {
+        db.partStatusQueries.clearForTimetable(timetableId)
+    }
+
     /** When each reward was earned, in epoch milliseconds. Used for the streak. */
     fun rewardTimes(): List<Long> = db.rewardQueries.selectAll().executeAsList().map { it.earned_at }
 }

@@ -14,6 +14,7 @@ import com.personalsystem.data.DesktopDatabase
 import com.personalsystem.data.ProgressRepository
 import com.personalsystem.data.TaskRepository
 import com.personalsystem.core.Streaks
+import com.personalsystem.data.db.SystemDatabase
 
 import java.util.UUID
 
@@ -119,10 +120,9 @@ class QuestStore(
 
     companion object {
         fun newId(): String = UUID.randomUUID().toString()
-
         /** Opens the database in ~/.local/share/system-app/system.db. */
-        fun open(): QuestStore {
-            val db = DesktopDatabase.open()
+        /** Builds the store on an already-open database. */
+        fun open(db: SystemDatabase): QuestStore {
             val clock = { System.currentTimeMillis() }
             return QuestStore(TaskRepository(db, clock), ProgressRepository(db), clock)
         }

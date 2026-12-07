@@ -1,0 +1,74 @@
+-- Campaigns made in the app. Shipped ones (like Courier) live in their modules instead.
+CREATE TABLE campaign (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL,
+    start_day INTEGER NOT NULL           -- epoch day of week 1
+);
+
+-- The 5 fixed weeks. Titles come from CampaignTemplate; you fill in hours and notes.
+CREATE TABLE campaign_week (
+    campaign_id TEXT NOT NULL REFERENCES campaign(id) ON DELETE CASCADE,
+    week_index INTEGER NOT NULL CHECK (week_index BETWEEN 0 AND 4),
+    notes TEXT NOT NULL DEFAULT '',
+    theory_hours INTEGER NOT NULL CHECK (theory_hours >= 0),
+    practical_hours INTEGER NOT NULL CHECK (practical_hours >= 0),
+    research_hours INTEGER NOT NULL CHECK (research_hours >= 0),
+    PRIMARY KEY (campaign_id, week_index)
+);
+
+-- Run state for ANY campaign, shipped or made in the app. No FK, so shipped ids work too.
+-- start_day NULL = use the campaign's own dates. Archived campaigns keep their history.
+CREATE TABLE campaign_run (
+    campaign_id TEXT NOT NULL PRIMARY KEY,
+    start_day INTEGER,
+    archived_on INTEGER,
+    completed_on INTEGER
+);
+
+selectCampaigns:
+SELECT * FROM campaign ORDER BY start_day;
+
+weeksFor:
+SELECT * FROM campaign_week WHERE campaign_id = ? ORDER BY week_index;
+
+insertCampaign:
+INSERT INTO campaign(id, title, subtitle, start_day) VALUES (?, ?, ?, ?);
+
+insertWeek:
+INSERT INTO campaign_week(campaign_id, week_index, notes, theory_hours, practical_hours, research_hours)
+VALUES (?, ?, ?, ?, ?, ?);
+
+runs:
+SELECT * FROM campaign_run;
+
+ensureRun:
+INSERT OR IGNORE INTO campaign_run(campaign_id) VALUES (?);
+
+setArchived:
+UPDATE campaign_run SET archived_on = ? WHERE campaign_id = ?;
+
+setCompleted:
+UPDATE campaign_run SET completed_on = ? WHERE campaign_id = ?;
+
+restart:
+UPDATE campaign_run SET start_day = ?, archived_on = NULL, completed_on = NULL WHERE campaign_id = ?;
+
+-- Week 4 review ticks, for any campaign (no FK, so shipped ids work too).
+CREATE TABLE review_check (
+    campaign_id TEXT NOT NULL,
+    after_days INTEGER NOT NULL,
+    PRIMARY KEY (campaign_id, after_days)
+);
+
+reviewChecks:
+SELECT after_days FROM review_check WHERE campaign_id = ?;
+
+checkReview:
+INSERT OR IGNORE INTO review_check(campaign_id, after_days) VALUES (?, ?);
+
+uncheckReview:
+DELETE FROM review_check WHERE campaign_id = ? AND after_days = ?;
+
+clearReviews:
+DELETE FROM review_check WHERE campaign_id = ?;

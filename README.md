@@ -60,12 +60,28 @@ Everything is saved in `~/.local/share/system-app/system.db`, outside the projec
 4. Merge when it's green.
 5. Release it: `git tag v0.2.0 && git push origin v0.2.0`. The **Release** workflow tests again, builds the `.deb` and attaches it to a GitHub Release.
 
-## Shipping or retiring a timetable
+## Campaigns
 
-Each timetable is its own module, so it goes in and out through a normal release.
+Every campaign is 5 weeks on a fixed template: Roadmap → Foundations → Build → Review & Test → Share.
 
-- **Ship one:** copy `timetables/courier` to `timetables/<name>`, change the data, add `include(":timetables:<name>")` to `settings.gradle.kts`, add the module to `app-desktop/build.gradle.kts`, and add it to `TimetableRegistry`.
-- **Retire one:** remove those three lines and delete the folder.
+- **Ports and adapters.** Core owns the rules (`CampaignRules`, `CampaignTemplate`, `CampaignBuilder`)
+  and the `CampaignSource` port. Two kinds of adapter plug into it:
+  - shipped modules under `timetables/` (Courier is the test campaign);
+  - the database (`CampaignRepository`), for campaigns made in the app with **+ New campaign**.
+- **Deadline.** First day + 35 days. Finish every part of all 5 weeks before then,
+  or the campaign is archived. Its history is kept.
+- **Bring back.** An archived campaign can restart, from today and with every status back to To do,
+  once you've completed another campaign since it was archived.
+- **Week 4** has three review checkpoints: after 3, 7 and 14 days.
+
+### Shipping a campaign as a module
+
+1. Add a module under `timetables/` with an object built with `CampaignBuilder.build(...)`
+   and an adapter object that implements `CampaignSource`.
+2. Include it in `settings.gradle.kts` and add it as a dependency of `app-desktop`.
+3. Add the adapter to `TimetableRegistry.sources`.
+
+To retire it, undo those three steps.
 
 ## Fonts
 
