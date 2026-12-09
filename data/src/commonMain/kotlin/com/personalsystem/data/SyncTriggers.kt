@@ -15,9 +15,15 @@ import app.cash.sqldelight.db.SqlDriver
  * (its old triggers are dropped by name through [retired]).
  */
 object SyncTriggers {
-    private class Watch(val table: String, val type: String, val idColumns: List<String>)
+    /** A table whose rows belong to things of one sync [type]; [idColumns] joined by ':' give the thing's id. */
+    internal class Watch(val table: String, val type: String, val idColumns: List<String>) {
+        /** The id as an SQL expression, e.g. `NEW.item_id || ':' || NEW.day`, or without a row prefix. */
+        fun key(row: String? = null): String =
+            idColumns.joinToString(" || ':' || ") { if (row == null) it else "$row.$it" }
+    }
 
-    private val watched = listOf(
+    /** In order: for each type, its main table first, then the tables that hang off it. */
+    internal val watched = listOf(
         Watch("task", "quest", listOf("id")),
         Watch("session", "quest", listOf("task_id")),
         Watch("reward", "reward", listOf("task_id")),
@@ -50,7 +56,7 @@ object SyncTriggers {
         }
         for (w in watched) {
             for ((event, row) in events) {
-                val id = w.idColumns.joinToString(" || ':' || ") { "$row.$it" }
+                val id = w.key(row)
                 add(
                     """
                     CREATE TRIGGER sync_${w.table}_${event.lowercase()} AFTER $event ON ${w.table}

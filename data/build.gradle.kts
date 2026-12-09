@@ -16,6 +16,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core"))
             implementation(libs.sqldelight.runtime)
+            api(libs.kotlinx.serialization.json)
         }
         jvmMain.dependencies {
             // The SQLite driver for the desktop. Android gets its own driver in phase 5.

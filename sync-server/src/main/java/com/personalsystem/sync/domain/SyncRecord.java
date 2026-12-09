@@ -1,6 +1,9 @@
 package com.personalsystem.sync.domain;
 
-/** One record from a device. payloadJson is the feature's data as JSON text; the server never reads inside it. */
+/**
+ * One synced thing as the server stores it. The payload is kept as JSON text and never
+ * looked inside, so the app can change what it puts there without a server change.
+ */
 public record SyncRecord(
         String type,
         String id,

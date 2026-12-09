@@ -10,8 +10,8 @@ import com.personalsystem.data.db.SystemDatabase
  * desktop: Android's open helper runs SystemDatabase.Schema.migrate when the version goes up.
  */
 object AndroidDatabase {
-    fun open(context: Context, name: String = "system.db"): SystemDatabase {
-        val driver = AndroidSqliteDriver(
+    fun open(context: Context, name: String = "system.db"): SyncedDatabase = SyncedDatabase.open(
+        AndroidSqliteDriver(
             schema = SystemDatabase.Schema,
             context = context,
             name = name,
@@ -21,8 +21,6 @@ object AndroidDatabase {
                     db.setForeignKeyConstraintsEnabled(true)
                 }
             },
-        )
-        // Same as the desktop: mark every change for syncing.
-        return SystemDatabase(driver).also { SyncTriggers.install(driver, it) }
-    }
+        ),
+    )
 }
