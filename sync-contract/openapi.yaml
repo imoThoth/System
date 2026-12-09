@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: System sync API
+  version: 1.0.0
+  description: >
+    Devices push changed records and pull everything stored since their last cursor.
+    The server never reads payloads: it keeps the most recent version of each (type, id).
+servers:
+  - url: http://homeserver:8090
+security:
+  - bearer: []
+paths:
+  /v1/health:
+    get:
+      summary: Is the server up? No token needed.
+      security: []
+      responses:
+        '200':
+          description: Up
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { const: UP } }, required: [status] }
+  /v1/push:
+    post:
+      summary: Store a device's changed records.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRequest' }
+      responses:
+        '200':
+          description: Stored. Records older than what the server holds are ignored, not rejected.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /v1/pull:
+    get:
+      summary: Records stored after a cursor, oldest first.
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+      responses:
+        '200':
+          description: A page of records. Ask again with the new cursor while more is true.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PullResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  responses:
+    Problem:
+      description: An RFC 9457 problem.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Record:
+      type: object
+      description: One piece of a feature's data. The server stores payload as-is.
+      required: [type, id, schema, payload, updatedAt, deviceId, deleted]
+      properties:
+        type: { type: string, pattern: '^[a-z][a-z0-9.]*$', maxLength: 64, examples: [quest, xp.event] }
+        id: { type: string, minLength: 1, maxLength: 200 }
+        schema: { type: integer, minimum: 1, description: The feature's payload version. }
+        payload: { type: object, description: The feature's data. Unknown fields must be kept. }
+        updatedAt: { type: integer, format: int64, description: Epoch milliseconds of the change. }
+        deviceId: { type: string, minLength: 1, maxLength: 64 }
+        deleted: { type: boolean, description: True for a tombstone. }
+    StoredRecord:
+      allOf:
+        - $ref: '#/components/schemas/Record'
+        - type: object
+          required: [seq]
+          properties:
+            seq: { type: integer, format: int64, description: Position in the server's log. }
+    PushRequest:
+      type: object
+      required: [deviceId, records]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 64 }
+        records: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Record' } }
+    PushResponse:
+      type: object
+      required: [stored, ignored, cursor]
+      properties:
+        stored: { type: integer, description: Records that were newer and are now kept. }
+        ignored: { type: integer, description: Records older than what the server already had. }
+        cursor: { type: integer, format: int64, description: The server's latest seq after this push. }
+    PullResponse:
+      type: object
+      required: [records, cursor, more]
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/StoredRecord' } }
+        cursor: { type: integer, format: int64, description: Use as since next time. }
+        more: { type: boolean }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }

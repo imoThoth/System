@@ -1,0 +1,62 @@
+-- Version 1 to 2: sync bookkeeping. Data tables are unchanged.
+-- Sync: which things changed and still need pushing, this device's id and pull cursor,
+-- and a switch that silences the triggers while pulled records are being applied.
+-- The triggers themselves live in SyncTriggers.kt (SQLDelight cannot parse NEW/OLD in them).
+CREATE TABLE sync_entity (
+    type TEXT NOT NULL,
+    id TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    device_id TEXT NOT NULL,
+    dirty INTEGER NOT NULL,
+    PRIMARY KEY (type, id)
+);
+
+CREATE INDEX sync_entity_dirty ON sync_entity(dirty);
+
+CREATE TABLE sync_state (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE sync_applying (
+    active INTEGER NOT NULL PRIMARY KEY
+);
+
+INSERT OR IGNORE INTO sync_state (key, value) VALUES ('deviceId', lower(hex(randomblob(8))));
+
+-- Everything that already exists counts as changed, so the first sync uploads it.
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'quest', id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM task;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'reward', task_id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM reward;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'part.status', timetable_id || ':' || week_index || ':' || part, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM part_status;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'campaign', id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM campaign;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'campaign.run', campaign_id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM campaign_run;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'review.check', campaign_id || ':' || after_days, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM review_check;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'xp.event', event_key, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM xp_event;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'xp.loss', event_key, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM xp_loss;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'item.type', id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM item_type;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'item', id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM item;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'check.in', item_id || ':' || day || ':' || hour, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM check_in;
+
+INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
+SELECT 'badge', badge_id, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), (SELECT value FROM sync_state WHERE key = 'deviceId'), 1 FROM badge;

@@ -159,3 +159,32 @@ To retire it, undo those three steps.
 ## Fonts
 
 Bungee and Nunito are from Google Fonts, under the SIL Open Font License. Their licences are in `licenses/`.
+
+
+## Sync
+
+Phone and desktop keep the same data through a small server at home (`sync-server/`),
+reached over Tailscale. Each device keeps its own full copy and works offline; changes
+are exchanged when the app opens or when you press **Sync now**. If the same thing was
+changed on two devices, the most recent edit wins.
+
+**Set up a device:** tap the round badge in the top bar → **Server settings** →
+address `http://homeserver:8090` and the `SYNC_TOKEN` from `sync-server/.env` → **Save**.
+On a phone, show the token as a QR code rather than typing it:
+
+```bash
+grep '^SYNC_TOKEN=' sync-server/.env | cut -d= -f2- | tr -d '\n' | qrencode -t ansiutf8
+```
+
+**Badge:** check = synced, … = syncing, ! = last sync failed, + = not set up.
+
+**Where things live:**
+- Desktop token: `~/.config/system-app/sync.properties` (permissions 600)
+- Phone token: app storage, encrypted with the Android Keystore
+- Server data: Postgres in Docker on the home server (`sync-server/compose.yaml`)
+
+**Backup the server:**
+
+```bash
+cd sync-server && docker compose exec -T db pg_dump -U sync sync > ~/backups/sync-$(date +%F).sql
+```

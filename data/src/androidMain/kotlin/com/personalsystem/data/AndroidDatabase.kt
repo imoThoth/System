@@ -10,7 +10,7 @@ import com.personalsystem.data.db.SystemDatabase
  * desktop: Android's open helper runs SystemDatabase.Schema.migrate when the version goes up.
  */
 object AndroidDatabase {
-    fun open(context: Context, name: String = "system.db"): SystemDatabase = SystemDatabase(
+    fun open(context: Context, name: String = "system.db"): SyncedDatabase = SyncedDatabase.open(
         AndroidSqliteDriver(
             schema = SystemDatabase.Schema,
             context = context,

@@ -13,16 +13,16 @@ object DesktopDatabase {
         return File(base, "system-app/system.db").also { it.parentFile.mkdirs() }
     }
 
-    fun open(file: File = defaultFile()): SystemDatabase = SystemDatabase(driver("jdbc:sqlite:${file.absolutePath}"))
+    fun open(file: File = defaultFile()): SyncedDatabase = SyncedDatabase.open(driver("jdbc:sqlite:${file.absolutePath}"))
 
     /** A throwaway database for tests. */
-    fun inMemory(): SystemDatabase = SystemDatabase(driver(JdbcSqliteDriver.IN_MEMORY))
+    fun inMemory(): SyncedDatabase = SyncedDatabase.open(driver(JdbcSqliteDriver.IN_MEMORY))
 
     private fun driver(url: String) = JdbcSqliteDriver(
         url = url,
         // SQLite ignores REFERENCES ... ON DELETE CASCADE unless foreign keys are switched on.
         properties = Properties().apply { put("foreign_keys", "true") },
-        // Creates the tables on first run.
+        // Creates the tables on first run, and migrates older files.
         schema = SystemDatabase.Schema,
     )
 }

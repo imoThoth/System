@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain http:// is allowed for the home server only. That traffic travels inside Tailscale,
+  which encrypts it end to end. Everything else still has to be https.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">homeserver</domain>
+    </domain-config>
+</network-security-config>

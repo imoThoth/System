@@ -39,3 +39,5 @@ include(":app-desktop")
 // Saving to SQLite. The only module that knows about the database.
 include(":data")
 include("app-shared")
+// The sync server: Java, Spring Boot, Postgres. Runs on the home server.
+include(":sync-server")
