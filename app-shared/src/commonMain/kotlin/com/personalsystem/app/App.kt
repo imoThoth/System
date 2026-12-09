@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,13 +28,17 @@ import com.personalsystem.feature.timer.TimerScreen
 import com.personalsystem.feature.timetable.TimetableScreen
 import com.personalsystem.feature.today.TodayScreen
 import com.personalsystem.feature.todo.TodoScreen
+import com.personalsystem.ui.AdaptiveRoot
+import com.personalsystem.ui.GameBottomBar
 import com.personalsystem.ui.GameTheme
 import com.personalsystem.ui.GameTopBar
 import com.personalsystem.ui.dottedPaper
+import com.personalsystem.ui.isCompact
+
 import kotlinx.coroutines.delay
 
 private val sections = listOf("Today", "To-do list", "Timetable", "Timer", "Self development")
-
+private val shortSections = listOf("Today", "To-do", "Timetable", "Timer", "Self dev")
 const val MOTTO = "You do not rise to the level of your goals, you fall to the level of your systems."
 
 private const val FREE_TIMER = "free"
@@ -44,7 +49,7 @@ private const val FREE_TIMER = "free"
  */
 @Composable
 fun App(db: SystemDatabase, notifier: Notifier) {
-    GameTheme {
+    GameTheme { AdaptiveRoot {
         var selected by remember { mutableIntStateOf(0) }
         val store = remember { QuestStore.open(db) }
         val progress = store.progress
@@ -125,7 +130,7 @@ fun App(db: SystemDatabase, notifier: Notifier) {
         }
         val today = deviceEpochDay(now)
 
-        Column(Modifier.fillMaxSize().dottedPaper()) {
+        Column(Modifier.fillMaxSize().dottedPaper().safeDrawingPadding()) {
             GameTopBar(sections, selected, { selected = it }, streakDays = playerStore.streak, level = Levels.level(progress.xp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val done = store.completion
@@ -219,6 +224,8 @@ fun App(db: SystemDatabase, notifier: Notifier) {
                     )
                 }
             }
+            if (isCompact) GameBottomBar(shortSections, selected, { selected = it })
+             }
         }
     }
 }

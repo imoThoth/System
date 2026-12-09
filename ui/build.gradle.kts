@@ -14,6 +14,10 @@ kotlin {
     }
 
     sourceSets {
+        androidMain.dependencies {
+            // The phone's Back gesture.
+            implementation(libs.androidx.activity.compose)
+        }
         commonMain.dependencies {
             api(libs.compose.runtime)
             api(libs.compose.foundation)
