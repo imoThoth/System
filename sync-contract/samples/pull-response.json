@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "seq": 1,
+      "type": "quest",
+      "id": "4f0c2a2e-9b1d-4c7e-8d2a-1f6b3c5e7a90",
+      "schema": 1,
+      "payload": { "name": "Read chapter 3", "minutes": 45, "futureField": "kept" },
+      "updatedAt": 1797000000000,
+      "deviceId": "phone-galaxy-s25",
+      "deleted": false
+    }
+  ],
+  "cursor": 1,
+  "more": false
+}

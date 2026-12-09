@@ -1,0 +1,6 @@
+{
+  "type": "https://homeserver/problems/unauthorized",
+  "title": "Missing or wrong token",
+  "status": 401,
+  "detail": "Send Authorization: Bearer <token>."
+}
