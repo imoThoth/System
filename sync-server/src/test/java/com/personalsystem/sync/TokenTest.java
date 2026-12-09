@@ -11,9 +11,11 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "sync.token=" + TokenTest.TOKEN)
+@Import(TestDatabase.class)
 class TokenTest {
     static final String TOKEN = "test-token-0123456789abcdefghijklmnop";
 
@@ -48,7 +50,6 @@ class TokenTest {
 
     @Test
     void theRightTokenGetsThrough() throws Exception {
-        // There's no /v1/pull yet (that's step 3b), so getting past the filter means a 404, not a 401.
-        assertNotEquals(401, get("/v1/pull?since=0", "Bearer " + TOKEN).statusCode());
+        assertEquals(200, get("/v1/pull?since=0", "Bearer " + TOKEN).statusCode());
     }
 }
