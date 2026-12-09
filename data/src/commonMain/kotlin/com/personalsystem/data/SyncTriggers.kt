@@ -57,13 +57,17 @@ object SyncTriggers {
         for (w in watched) {
             for ((event, row) in events) {
                 val id = w.key(row)
+                // Always later than the version this device last saw of the thing, even within the
+                // same millisecond or if another device's clock runs ahead, so a new edit always wins.
+                val stamp = "MAX($NOW_MS, COALESCE((SELECT updated_at + 1 FROM sync_entity " +
+                        "WHERE type = '${w.type}' AND id = $id), 0))"
                 add(
                     """
                     CREATE TRIGGER sync_${w.table}_${event.lowercase()} AFTER $event ON ${w.table}
                     WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
                     BEGIN
                         INSERT OR REPLACE INTO sync_entity (type, id, updated_at, device_id, dirty)
-                        VALUES ('${w.type}', $id, $NOW_MS, (SELECT value FROM sync_state WHERE key = 'deviceId'), 1);
+                        VALUES ('${w.type}', $id, $stamp, (SELECT value FROM sync_state WHERE key = 'deviceId'), 1);
                     END
                     """.trimIndent()
                 )
