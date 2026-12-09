@@ -1,4 +1,4 @@
-package com.personalsystem.desktop
+package com.personalsystem.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

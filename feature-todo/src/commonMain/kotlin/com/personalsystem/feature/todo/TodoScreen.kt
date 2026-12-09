@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.personalsystem.feature.todo
 
 import androidx.compose.foundation.background
@@ -6,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -44,13 +48,18 @@ import com.personalsystem.ui.GameCard
 import com.personalsystem.ui.GameChip
 import com.personalsystem.ui.GameColors
 import com.personalsystem.ui.GameText
+import com.personalsystem.ui.ListDetail
+import com.personalsystem.ui.LocalWidthClass
 import com.personalsystem.ui.SectionTitle
+import com.personalsystem.ui.WidthClass
 import com.personalsystem.ui.hardShadow
+import com.personalsystem.ui.isCompact
 
 /**
  * The quest board. It only gets data and callbacks; it never touches the database.
  * [timetableTitles] maps a timetable id to its title, for the link labels.
  * [onCreate] returns the new quest's id so the board can select it.
+ * Laptop: views, list and detail side by side. Phone: the list, then a quest full screen.
  */
 @Composable
 fun TodoScreen(
@@ -69,54 +78,110 @@ fun TodoScreen(
     var selectedId by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     val shown = QuestBoard.show(quests, view, today)
+    val selected = quests.firstOrNull { it.id == selectedId }
 
-    Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        GameCard(Modifier.width(250.dp)) {
-            SectionTitle("Views")
-            ViewRow("All open", QuestBoard.count(quests, QuestView.ALL_OPEN, today), view == QuestView.ALL_OPEN) { view = QuestView.ALL_OPEN }
-            ViewRow("Due this week", QuestBoard.count(quests, QuestView.DUE_THIS_WEEK, today), view == QuestView.DUE_THIS_WEEK) { view = QuestView.DUE_THIS_WEEK }
-            ViewRow("Completed", QuestBoard.count(quests, QuestView.COMPLETED, today), view == QuestView.COMPLETED) { view = QuestView.COMPLETED }
-        }
-
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GameText("Quest board", size = 40.sp, display = true)
-                Spacer(Modifier.weight(1f))
-                GameButton("+ New quest", { creating = true; selectedId = null }, background = GameColors.Sun)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (shown.isEmpty()) {
-                        GameCard(Modifier.fillMaxWidth()) {
-                            GameText(if (view == QuestView.COMPLETED) "No completed quests yet." else "No quests here. Press + New quest to add one.", color = GameColors.Muted)
-                        }
-                    }
-                    shown.forEachIndexed { i, task ->
-                        QuestRow(task, timetableTitles, now, selected = task.id == selectedId, tilt = TILTS[i % TILTS.size]) {
-                            selectedId = task.id
-                            creating = false
-                        }
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    val selected = quests.firstOrNull { it.id == selectedId }
-                    when {
-                        creating -> NewQuestForm(
-                            timetables = timetableTitles,
-                            skillItems = skillItems,
-                            onCreate = { ready -> selectedId = onCreate(ready); creating = false },
-                            onCancel = { creating = false },
-                        )
-                        selected == null -> GameCard(Modifier.fillMaxWidth()) { GameText("Click a quest to see its details.", color = GameColors.Muted) }
-                        else -> QuestDetails(selected, timetableTitles, now, onSave, { id -> onDelete(id); selectedId = null }, onOpenInTimer)
-                    }
-                }
+    val detail: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
+            when {
+                creating -> NewQuestForm(
+                    timetables = timetableTitles,
+                    skillItems = skillItems,
+                    onCreate = { ready -> selectedId = onCreate(ready); creating = false },
+                    onCancel = { creating = false },
+                )
+                selected == null -> GameCard(Modifier.fillMaxWidth()) { GameText("Pick a quest to see its details.", color = GameColors.Muted) }
+                else -> QuestDetails(selected, timetableTitles, now, onSave, { id -> onDelete(id); selectedId = null }, onOpenInTimer)
             }
         }
     }
+    val list: @Composable (Modifier, Boolean) -> Unit = { m, showViews ->
+        QuestList(
+            quests = quests, shown = shown, view = view, onView = { view = it }, today = today,
+            titles = timetableTitles, now = now, selectedId = selectedId, showViews = showViews,
+            onNew = { creating = true; selectedId = null },
+            onPick = { selectedId = it; creating = false },
+            modifier = m,
+        )
+    }
+
+    if (LocalWidthClass.current == WidthClass.EXPANDED) {
+        Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            GameCard(Modifier.width(250.dp)) {
+                SectionTitle("Views")
+                QuestView.entries.forEach { v ->
+                    ViewRow(v.label, QuestBoard.count(quests, v, today), view == v) { view = v }
+                }
+            }
+            Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                list(Modifier.weight(1f), false)
+                detail(Modifier.weight(1f))
+            }
+        }
+    } else {
+        ListDetail(
+            showDetail = creating || selected != null,
+            onBack = { creating = false; selectedId = null },
+            modifier = modifier,
+            listWidth = 340.dp,
+            list = { m -> list(m, true) },
+            detail = detail,
+        )
+    }
+}
+
+@Composable
+private fun QuestList(
+    quests: List<Task>,
+    shown: List<Task>,
+    view: QuestView,
+    onView: (QuestView) -> Unit,
+    today: Long,
+    titles: Map<String, String>,
+    now: Long,
+    selectedId: String?,
+    showViews: Boolean,
+    onNew: () -> Unit,
+    onPick: (String) -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GameText("Quest board", size = if (isCompact) 28.sp else 40.sp, display = true)
+            Spacer(Modifier.weight(1f))
+            GameButton("+ New quest", onNew, background = GameColors.Sun)
+        }
+        if (showViews) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuestView.entries.forEach { v ->
+                    val on = v == view
+                    GameButton(
+                        "${v.label} · ${QuestBoard.count(quests, v, today)}", { onView(v) },
+                        background = if (on) GameColors.Ink else GameColors.White,
+                        contentColor = if (on) GameColors.White else GameColors.Ink,
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (shown.isEmpty()) {
+                GameCard(Modifier.fillMaxWidth()) {
+                    GameText(if (view == QuestView.COMPLETED) "No completed quests yet." else "No quests here. Press + New quest to add one.", color = GameColors.Muted)
+                }
+            }
+            shown.forEachIndexed { i, task ->
+                QuestRow(task, titles, now, selected = task.id == selectedId, tilt = TILTS[i % TILTS.size]) { onPick(task.id) }
+            }
+        }
+    }
+}
+
+private val QuestView.label get() = when (this) {
+    QuestView.ALL_OPEN -> "All open"
+    QuestView.DUE_THIS_WEEK -> "Due this week"
+    QuestView.COMPLETED -> "Completed"
 }
 
 private val TILTS = listOf(-0.6f, 0.4f, -0.3f, 0.5f, -0.4f)

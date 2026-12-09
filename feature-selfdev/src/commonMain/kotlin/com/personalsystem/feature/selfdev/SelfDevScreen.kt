@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.personalsystem.feature.selfdev
 
 import androidx.compose.foundation.background
@@ -6,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,15 +49,14 @@ import com.personalsystem.ui.GameColors
 import com.personalsystem.ui.GameText
 import com.personalsystem.ui.GameTextField
 import com.personalsystem.ui.Labeled
+import com.personalsystem.ui.ListDetail
 import com.personalsystem.ui.SectionTitle
+import com.personalsystem.ui.isCompact
 
 /**
- * Self development: items grouped by type in the sidebar, and the selected item's page.
+ * Self development: items grouped by type in the list, and the selected item's page or a form.
  * [checkIns] is item id → day → hours. [minutes] is item id → minutes from finished linked quests.
- */
-/**
- * Self development: items grouped by type in the sidebar, and the selected item's page or a form.
- * [checkIns] is item id → day → hours. [minutes] is item id → minutes from finished linked quests.
+ * Laptop: side by side. Phone: the list, then an item or a form full screen.
  */
 @Composable
 fun SelfDevScreen(
@@ -73,70 +75,78 @@ fun SelfDevScreen(
 ) {
     var selectedId by remember { mutableStateOf(items.firstOrNull()?.id) }
     var form by remember { mutableStateOf<String?>(null) } // null, "item" or "type"
+    var picked by remember { mutableStateOf(false) }       // on a phone: an item is open full screen
     val selected = items.firstOrNull { it.id == selectedId } ?: items.firstOrNull()
+    val selectedType = selected?.let { s -> types.firstOrNull { it.id == s.typeId } }
 
-    Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.width(280.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            GameButton("+ New item", { form = "item" }, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
-            types.forEach { type ->
-                val ofType = items.filter { it.typeId == type.id }
-                GameCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GameChip(type.name, Color(type.colorHex), GameColors.White)
-                        GameText("${ofType.size}", size = 12.sp, color = GameColors.Muted)
-                    }
-                    if (ofType.isEmpty()) GameText("Nothing yet.", size = 12.sp, color = GameColors.Muted)
-                    ofType.forEach { item ->
-                        val itemCheckIns = checkIns[item.id].orEmpty()
-                        val p = SelfDev.progress(item, type, minutes[item.id] ?: 0, today, itemCheckIns)
-                        val on = form == null && item.id == selected?.id
-                        Column(
-                            Modifier.fillMaxWidth().background(if (on) Color(0xFFE4EAFF) else GameColors.White, RoundedCornerShape(12.dp))
-                                .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp))
-                                .clickable { selectedId = item.id; form = null }.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            GameText(item.title, size = 15.sp, weight = FontWeight.Black)
-                            GameBar(p.fraction, Color(type.colorHex), height = 10.dp, track = GameColors.White)
-                            GameText(summary(item, type, p, itemCheckIns, today), size = 12.sp, color = GameColors.Muted)
+    ListDetail(
+        showDetail = form != null || (picked && selected != null),
+        onBack = { if (form == "type") form = "item" else { form = null; picked = false } },
+        modifier = modifier,
+        listWidth = 280.dp,
+        list = { m ->
+            Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                GameButton("+ New item", { form = "item" }, Modifier.fillMaxWidth(), background = GameColors.Sun, tilt = -1f)
+                types.forEach { type ->
+                    val ofType = items.filter { it.typeId == type.id }
+                    GameCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GameChip(type.name, Color(type.colorHex), GameColors.White)
+                            GameText("${ofType.size}", size = 12.sp, color = GameColors.Muted)
+                        }
+                        if (ofType.isEmpty()) GameText("Nothing yet.", size = 12.sp, color = GameColors.Muted)
+                        ofType.forEach { item ->
+                            val itemCheckIns = checkIns[item.id].orEmpty()
+                            val p = SelfDev.progress(item, type, minutes[item.id] ?: 0, today, itemCheckIns)
+                            val on = form == null && item.id == selected?.id
+                            Column(
+                                Modifier.fillMaxWidth().background(if (on) Color(0xFFE4EAFF) else GameColors.White, RoundedCornerShape(12.dp))
+                                    .border(2.dp, GameColors.Ink, RoundedCornerShape(12.dp))
+                                    .clickable { selectedId = item.id; form = null; picked = true }.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                GameText(item.title, size = 15.sp, weight = FontWeight.Black)
+                                GameBar(p.fraction, Color(type.colorHex), height = 10.dp, track = GameColors.White)
+                                GameText(summary(item, type, p, itemCheckIns, today), size = 12.sp, color = GameColors.Muted)
+                            }
                         }
                     }
                 }
             }
-        }
-
-        val type = selected?.let { s -> types.firstOrNull { it.id == s.typeId } }
-        when {
-            form == "item" -> NewItemForm(
-                types = types,
-                onSave = { item -> onCreateItem(item).also { if (it.isEmpty()) form = null } },
-                onNewType = { form = "type" },
-                onCancel = { form = null },
-                modifier = Modifier.weight(1f),
-            )
-            form == "type" -> NewTypeForm(
-                onSave = { t -> onCreateType(t).also { if (it.isEmpty()) form = "item" } },
-                onCancel = { form = "item" },
-                modifier = Modifier.weight(1f),
-            )
-            selected == null || type == null -> GameCard(Modifier.weight(1f)) {
-                GameText("Nothing here yet", size = 30.sp, display = true)
-                GameText("Press + New item to add a habit, a book, a course or anything else.", color = GameColors.Muted)
+        },
+        detail = { m ->
+            when {
+                form == "item" -> NewItemForm(
+                    types = types,
+                    onSave = { item -> onCreateItem(item).also { if (it.isEmpty()) form = null } },
+                    onNewType = { form = "type" },
+                    onCancel = { form = null },
+                    modifier = m,
+                )
+                form == "type" -> NewTypeForm(
+                    onSave = { t -> onCreateType(t).also { if (it.isEmpty()) form = "item" } },
+                    onCancel = { form = "item" },
+                    modifier = m,
+                )
+                selected == null || selectedType == null -> GameCard(m) {
+                    GameText("Nothing here yet", size = 30.sp, display = true)
+                    GameText("Press + New item to add a habit, a book, a course or anything else.", color = GameColors.Muted)
+                }
+                else -> ItemPage(
+                    item = selected,
+                    type = selectedType,
+                    checkIns = checkIns[selected.id].orEmpty(),
+                    minutes = minutes[selected.id] ?: 0,
+                    today = today,
+                    canCheckIn = canCheckIn,
+                    onCycleStep = onCycleStep,
+                    onSaveRecord = onSaveRecord,
+                    onToggleCheckIn = onToggleCheckIn,
+                    modifier = m,
+                )
             }
-            else -> ItemPage(
-                item = selected,
-                type = type,
-                checkIns = checkIns[selected.id].orEmpty(),
-                minutes = minutes[selected.id] ?: 0,
-                today = today,
-                canCheckIn = canCheckIn,
-                onCycleStep = onCycleStep,
-                onSaveRecord = onSaveRecord,
-                onToggleCheckIn = onToggleCheckIn,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -161,15 +171,15 @@ private fun ItemPage(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         GameCard(Modifier.fillMaxWidth(), background = color) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GameChip(type.name, GameColors.Sun)
                 if (SelfDev.isComplete(item, type)) GameChip("Complete!", GameColors.Mint)
             }
-            GameText(item.title, size = 30.sp, color = GameColors.White, display = true)
+            GameText(item.title, size = if (isCompact) 24.sp else 30.sp, color = GameColors.White, display = true)
             type.fields.forEach { f ->
                 item.fields[f.key]?.takeIf { it.isNotBlank() }?.let { GameText("${f.label}: $it", color = Color(0xFFF2F2F2)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (type.measure) {
                     Measure.STEPS -> Tile("${p.done}/${p.total}", "${type.stepName.lowercase()}s done", GameColors.White, -2f)
                     Measure.CHECK_INS -> {
@@ -218,13 +228,13 @@ private fun Steps(
     item.steps.forEachIndexed { i, s ->
         var record by remember(item.id, i, s.record) { mutableStateOf(s.record) }
         GameCard(Modifier.fillMaxWidth(), tilt = if (i % 2 == 0) -0.3f else 0.3f) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GameChip("${type.stepName} ${i + 1}", GameColors.Sun)
                 if (s.status == PartStatus.DONE) GameChip("+${XpRules.STEP_DONE} XP", GameColors.Mint)
             }
             GameText(s.title, size = 22.sp, display = true)
             Labeled("Your record") { GameTextField(record, { record = it }, modifier = Modifier.fillMaxWidth()) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GameButton(
                     s.status.label, { onCycleStep(item.id, i) },
                     background = when (s.status) {
@@ -294,7 +304,7 @@ private fun CheckIns(
 
     GameCard(Modifier.fillMaxWidth(), background = Color(0xFFFFF9EC)) {
         SectionTitle("Last 14 days")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             (13 downTo 0).forEach { back ->
                 val d = today - back
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {

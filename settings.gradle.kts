@@ -26,6 +26,8 @@ include(":feature-timer")
 include(":feature-timetable")
 include(":feature-selfdev")
 include(":feature-today")
+include(":app-shared")
+include(":app-android")
 
 // One module per timetable. To ship a new timetable, add a module here and
 // register it in TimetableRegistry. To retire one, remove both lines.
@@ -36,3 +38,4 @@ include(":app-desktop")
 
 // Saving to SQLite. The only module that knows about the database.
 include(":data")
+include("app-shared")

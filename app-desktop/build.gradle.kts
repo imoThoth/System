@@ -21,6 +21,7 @@ kotlin {
             implementation(project(":feature-selfdev"))
             implementation(project(":feature-today"))
             implementation(project(":timetables:courier"))
+            implementation(project(":app-shared"))
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))

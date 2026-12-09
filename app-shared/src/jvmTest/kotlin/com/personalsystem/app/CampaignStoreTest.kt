@@ -1,4 +1,4 @@
-package com.personalsystem.desktop
+package com.personalsystem.app
 
 import com.personalsystem.core.CampaignBuilder
 import com.personalsystem.core.CampaignDraft
