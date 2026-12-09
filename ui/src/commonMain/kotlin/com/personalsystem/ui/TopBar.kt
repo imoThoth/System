@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 /**
  * The dark top bar: logo, sections, streak and level. On a phone ([isCompact]) the sections
  * move to [GameBottomBar] and this keeps the logo, streak and level.
+ * [trailing] goes at the far right, after the level (the app puts its sync badge there).
  */
 @Composable
 fun GameTopBar(
@@ -36,6 +37,7 @@ fun GameTopBar(
     streakDays: Int,
     level: Long,
     modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
 ) {
     val compact = isCompact
     Row(
@@ -59,6 +61,7 @@ fun GameTopBar(
         Spacer(Modifier.weight(1f))
         Pill("Streak $streakDays", GameColors.Tomato, GameColors.Ink)
         Pill("Lv $level", GameColors.Grape, GameColors.White)
+        trailing()
     }
 }
 

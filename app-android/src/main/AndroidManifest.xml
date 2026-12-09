@@ -2,15 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sync talks to the home server. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:name=".SystemApplication"
-        android:label="System"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            android:name=".SystemApplication"
+            android:label="System"
+            android:networkSecurityConfig="@xml/network_security_config"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+                android:name=".MainActivity"
+                android:exported="true"
+                android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
