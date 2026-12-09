@@ -13,10 +13,16 @@ object DesktopDatabase {
         return File(base, "system-app/system.db").also { it.parentFile.mkdirs() }
     }
 
-    fun open(file: File = defaultFile()): SystemDatabase = SystemDatabase(driver("jdbc:sqlite:${file.absolutePath}"))
+    fun open(file: File = defaultFile()): SystemDatabase = database("jdbc:sqlite:${file.absolutePath}")
 
     /** A throwaway database for tests. */
-    fun inMemory(): SystemDatabase = SystemDatabase(driver(JdbcSqliteDriver.IN_MEMORY))
+    fun inMemory(): SystemDatabase = database(JdbcSqliteDriver.IN_MEMORY)
+
+    /** Opens (and migrates) the database, then installs the sync triggers. */
+    private fun database(url: String): SystemDatabase {
+        val driver = driver(url)
+        return SystemDatabase(driver).also { SyncTriggers.install(driver, it) }
+    }
 
     private fun driver(url: String) = JdbcSqliteDriver(
         url = url,
