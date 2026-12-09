@@ -44,7 +44,7 @@ jobs:
           cp app-android/build/outputs/apk/release/app-android-release.apk "system-app-$APP_VERSION.apk"
 
       - name: Attach to the release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             app-desktop/build/compose/binaries/main/deb/*.deb
