@@ -1,4 +1,6 @@
-package com.personalsystem.desktop
+@file:OptIn(ExperimentalUuidApi::class)
+
+package com.personalsystem.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,13 +12,13 @@ import com.personalsystem.core.Task
 import com.personalsystem.core.TaskLink
 import com.personalsystem.core.Reward
 import com.personalsystem.core.Completion
-import com.personalsystem.data.DesktopDatabase
 import com.personalsystem.data.ProgressRepository
 import com.personalsystem.data.TaskRepository
 import com.personalsystem.core.Streaks
 import com.personalsystem.data.db.SystemDatabase
 
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * The app's single source of truth for quests and progress. Every change goes through core's rules,
@@ -25,9 +27,9 @@ import java.util.UUID
 class QuestStore(
     private val tasks: TaskRepository,
     private val progressRepository: ProgressRepository,
-    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val clock: () -> Long = { deviceNow() },
     private val epochDayOf: (Long) -> Long = { ms ->
-        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        deviceEpochDay(ms)
     },
 ) {
     var quests: List<Task> by mutableStateOf(tasks.all())
@@ -124,11 +126,11 @@ class QuestStore(
     }
 
     companion object {
-        fun newId(): String = UUID.randomUUID().toString()
+        fun newId(): String = Uuid.random().toString()
         /** Opens the database in ~/.local/share/system-app/system.db. */
         /** Builds the store on an already-open database. */
         fun open(db: SystemDatabase): QuestStore {
-            val clock = { System.currentTimeMillis() }
+            val clock = { deviceNow() }
             return QuestStore(TaskRepository(db, clock), ProgressRepository(db), clock)
         }
     }

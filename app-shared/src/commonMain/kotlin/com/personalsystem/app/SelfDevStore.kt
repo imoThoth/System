@@ -1,4 +1,6 @@
-package com.personalsystem.desktop
+@file:OptIn(ExperimentalUuidApi::class)
+
+package com.personalsystem.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +13,8 @@ import com.personalsystem.core.SelfDevItem
 import com.personalsystem.core.SelfDevPort
 import com.personalsystem.core.XpEvent
 import com.personalsystem.core.XpRules
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Self development for the screens: types, items and check-ins from the port, with core's rules applied.
@@ -23,7 +26,7 @@ class SelfDevStore(
     private val removeXp: (List<String>) -> Unit,
     private val today: () -> Long,
     private val hourNow: () -> Int,
-    private val newId: (prefix: String) -> String = { "$it-" + UUID.randomUUID() },
+    private val newId: (prefix: String) -> String = { "$it-" + Uuid.random() },
 ) {
     var types by mutableStateOf(emptyList<ItemType>()); private set
     var items by mutableStateOf(emptyList<SelfDevItem>()); private set

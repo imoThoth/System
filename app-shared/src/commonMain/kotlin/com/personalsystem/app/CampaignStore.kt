@@ -1,4 +1,6 @@
-package com.personalsystem.desktop
+@file:OptIn(ExperimentalUuidApi::class)
+
+package com.personalsystem.app
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +16,8 @@ import com.personalsystem.core.Part
 import com.personalsystem.core.PartStatus
 import com.personalsystem.core.Timetable
 import com.personalsystem.data.CampaignRepository
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Collects campaigns from every adapter (shipped modules and the database) and applies the core rules.
@@ -26,7 +29,7 @@ class CampaignStore(
     private val statusesOf: (campaignId: String) -> Map<Int, Map<Part, PartStatus>>,
     private val clearStatuses: (campaignId: String) -> Unit,
     private val today: () -> Long,
-    private val newId: () -> String = { "c-" + UUID.randomUUID() },
+    private val newId: () -> String = { "c-" + Uuid.random() },
     private val onCompleted: (campaignId: String, firstDay: Long) -> Unit = { _, _ -> },
     private val onArchived: (campaignId: String, firstDay: Long) -> Unit = { _, _ -> },
 ) {

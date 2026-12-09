@@ -1,4 +1,4 @@
-package com.personalsystem.desktop
+package com.personalsystem.app
 
 import com.personalsystem.core.XpEvent
 import com.personalsystem.data.DesktopDatabase
