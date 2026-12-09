@@ -147,15 +147,34 @@ The app upgrades your file the next time it starts.
 
 To retire it, undo those three steps.
 
+## Android
+
+The phone runs the same app as the desktop, from the same code:
+
+- `app-shared` holds the app and its stores (`commonMain`); only the clock and time zone differ by
+  platform (`DeviceTime`, through `expect`/`actual`).
+- `app-desktop` and `app-android` are thin launchers that pass in their own database and notifier.
+- Layout follows Android's window size classes: under 600dp wide (a phone held upright) the sections
+  move to a bottom bar and each screen shows its list or its detail, with Back between them.
+  600dp and up shows them side by side.
+
+Build a signed APK locally with `./gradlew :app-android:assembleRelease`. The signing key
+lives outside the project: `~/.gradle/gradle.properties` holds `signing.keystore`,
+`signing.storePassword`, `signing.keyAlias` and `signing.keyPassword`. CI reads the same values from
+the repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD` and `SIGNING_KEY_PASSWORD`.
+**Back up the key and its password:** without them, the installed app can't be updated.
+
 ## Releasing
 
-1. `./gradlew clean build`: every test, plus the migration check.
-2. `XDG_DATA_HOME=/tmp/system-dev ./gradlew :app-desktop:runDistributable`: runs the app
-   exactly as it's packaged, with the trimmed Java runtime. It must open without errors.
-3. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. `gh release download vX.Y.Z --pattern "*.deb" --dir /tmp/system-deb`
-   and `sudo apt install /tmp/system-deb/*.deb`.
-
+1. `./gradlew clean build`: every test, desktop and Android, plus the migration check.
+2. `XDG_DATA_HOME=/tmp/system-dev ./gradlew :app-desktop:runDistributable`: the desktop app exactly
+   as it's packaged must open without errors.
+3. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. The Release workflow attaches the
+   `.deb` and a signed `system-app-X.Y.Z.apk`.
+4. Desktop: `gh release download vX.Y.Z --pattern "*.deb" --dir /tmp/system-deb` and
+   `sudo apt install /tmp/system-deb/*.deb`.
+5. Phone: `gh release download vX.Y.Z --pattern "*.apk" --dir /tmp/system-apk` and
+   `adb install -r /tmp/system-apk/*.apk`. It installs over the previous version and keeps your data.
 ## Fonts
 
 Bungee and Nunito are from Google Fonts, under the SIL Open Font License. Their licences are in `licenses/`.
