@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.personalsystem.feature.timer
 
 import androidx.compose.foundation.background
@@ -5,12 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,13 +38,16 @@ import com.personalsystem.ui.GameCard
 import com.personalsystem.ui.GameChip
 import com.personalsystem.ui.GameColors
 import com.personalsystem.ui.GameText
+import com.personalsystem.ui.ListDetail
 import com.personalsystem.ui.SectionTitle
+import com.personalsystem.ui.isCompact
 import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
 
 /**
  * The timer. [selectedQuestId] null means the free timer. [now] comes from the app's clock so every
  * screen agrees. [timeOfDay] turns epoch milliseconds into "16:05" in your time zone.
+ * Laptop: the list and the fight side by side. Phone: the fight, with ‹ Back to the list.
  */
 @Composable
 fun TimerScreen(
@@ -60,32 +64,42 @@ fun TimerScreen(
 ) {
     val open = quests.filter { !it.isDone }
     val selected = open.firstOrNull { it.id == selectedQuestId }
+    var showingList by remember { mutableStateOf(false) }
 
-    Row(modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.width(300.dp).verticalScroll(rememberScrollState()).padding(end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            GameCard(Modifier.fillMaxWidth()) {
-                SectionTitle("Open quests")
-                if (open.isEmpty()) GameText("No open quests. Add one on the quest board.", color = GameColors.Muted)
-                open.forEach { q -> QuestTile(q, timetableTitles, now, on = q.id == selected?.id) { onSelectQuest(q.id) } }
+    ListDetail(
+        showDetail = !showingList,
+        onBack = { showingList = true },
+        modifier = modifier,
+        listWidth = 300.dp,
+        list = { m ->
+            Column(m.verticalScroll(rememberScrollState()).padding(end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                GameCard(Modifier.fillMaxWidth()) {
+                    SectionTitle("Open quests")
+                    if (open.isEmpty()) GameText("No open quests. Add one on the quest board.", color = GameColors.Muted)
+                    open.forEach { q ->
+                        QuestTile(q, timetableTitles, now, on = q.id == selected?.id) { onSelectQuest(q.id); showingList = false }
+                    }
+                }
+                GameButton(
+                    if (selected == null) "Free timer" else "Start a free timer",
+                    { onSelectQuest(null); showingList = false },
+                    Modifier.fillMaxWidth(),
+                    background = if (selected == null) GameColors.Mint else GameColors.White,
+                )
+                GameText("Free timers are just timers: no quest, no XP.", size = 12.sp, color = GameColors.Muted)
             }
-            GameButton(
-                if (selected == null) "Free timer" else "Start a free timer",
-                { onSelectQuest(null) },
-                Modifier.fillMaxWidth(),
-                background = if (selected == null) GameColors.Mint else GameColors.White,
-            )
-            GameText("Free timers are just timers: no quest, no XP.", size = 12.sp, color = GameColors.Muted)
-        }
-
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (selected != null) {
-                BossFight(selected, timetableTitles, now, onStart, onPause)
-                Sessions(selected, now, timeOfDay, onDeleteSession)
-            } else {
-                FreeTimerPanel()
+        },
+        detail = { m ->
+            Column(m.verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (selected != null) {
+                    BossFight(selected, timetableTitles, now, onStart, onPause)
+                    Sessions(selected, now, timeOfDay, onDeleteSession)
+                } else {
+                    FreeTimerPanel()
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -109,6 +123,9 @@ private fun QuestTile(task: Task, titles: Map<String, String>, now: Long, on: Bo
     }
 }
 
+/** The big countdown: smaller on a phone so "25:00" fits. */
+private val bigClock @Composable get() = if (isCompact) 72.sp else 104.sp
+
 @Composable
 private fun BossFight(task: Task, titles: Map<String, String>, now: Long, onStart: (String) -> Unit, onPause: (String) -> Unit) {
     val length = task.countdown.lengthMillis
@@ -116,28 +133,25 @@ private fun BossFight(task: Task, titles: Map<String, String>, now: Long, onStar
     val running = task.countdown.isRunning
 
     GameCard(Modifier.fillMaxWidth(), background = GameColors.Tomato) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GameChip("Active quest", GameColors.Ink, GameColors.White)
             GameChip(linkLabel(task.link, titles), GameColors.White)
-            Spacer(Modifier.weight(1f))
             GameChip("Reward +${task.reward.minutes} XP at 0", GameColors.Sun)
         }
-        GameText(task.name, size = 32.sp, display = true)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            GameText(clock(remaining), size = 104.sp, display = true)
-            GameText("left of ${clock(length)}", size = 18.sp, weight = FontWeight.Black, modifier = Modifier.padding(bottom = 16.dp))
+        GameText(task.name, size = if (isCompact) 24.sp else 32.sp, display = true)
+        FlowRow(verticalArrangement = Arrangement.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            GameText(clock(remaining), size = bigClock, display = true)
+            GameText("left of ${clock(length)}", size = 18.sp, weight = FontWeight.Black, modifier = Modifier.padding(bottom = 16.dp).align(Alignment.Bottom))
         }
         GameText("Quest health", size = 12.sp, weight = FontWeight.Black)
         GameBar(remaining.toFloat() / length, GameColors.Sun, height = 28.dp, track = Color(0xFF7A1F0C))
         GameText("${clock(length - remaining)} dealt over ${task.countdown.sessions.size} sessions", size = 14.sp, weight = FontWeight.Black)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (running) {
-                GameButton("Pause", { onPause(task.id) }, background = GameColors.Ink, contentColor = GameColors.White)
-            } else {
-                GameButton(if (task.countdown.sessions.isEmpty()) "Start the fight" else "Resume", { onStart(task.id) }, background = GameColors.Ink, contentColor = GameColors.White)
-            }
-            GameText("Only 0 clears this quest. Then ${task.reward.minutes} min of XP lands${rewardTarget(task.link, titles)}.", size = 14.sp)
+        if (running) {
+            GameButton("Pause", { onPause(task.id) }, background = GameColors.Ink, contentColor = GameColors.White)
+        } else {
+            GameButton(if (task.countdown.sessions.isEmpty()) "Start the fight" else "Resume", { onStart(task.id) }, background = GameColors.Ink, contentColor = GameColors.White)
         }
+        GameText("Only 0 clears this quest. Then ${task.reward.minutes} min of XP lands${rewardTarget(task.link, titles)}.", size = 14.sp)
     }
 }
 
@@ -145,25 +159,22 @@ private fun BossFight(task: Task, titles: Map<String, String>, now: Long, onStar
 private fun Sessions(task: Task, now: Long, timeOfDay: (Long) -> String, onDeleteSession: (String, String) -> Unit) {
     var armed by remember(task.id) { mutableStateOf<String?>(null) }
     GameCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Sessions")
-            Spacer(Modifier.weight(1f))
-            GameText("Delete one and its time goes back on the countdown", size = 13.sp, color = GameColors.Muted)
-        }
+        SectionTitle("Sessions")
+        GameText("Delete one and its time goes back on the countdown", size = 13.sp, color = GameColors.Muted)
         if (task.countdown.sessions.isEmpty()) GameText("No sessions yet. Press Start the fight to begin.", color = GameColors.Muted)
         task.countdown.sessions.sortedByDescending { it.startedAt }.forEach { s ->
             val shape = RoundedCornerShape(12.dp)
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth()
                     .background(if (s.isRunning) Color(0xFFF0FBF8) else GameColors.White, shape)
                     .border(2.dp, Color(0xFFE4DCC8), shape)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                GameText("${timeOfDay(s.startedAt)} – ${s.endedAt?.let(timeOfDay) ?: "now"}", modifier = Modifier.weight(1f))
+                GameText("${timeOfDay(s.startedAt)} – ${s.endedAt?.let(timeOfDay) ?: "now"}", modifier = Modifier.align(Alignment.CenterVertically))
                 if (s.isRunning) GameChip("Running", GameColors.Mint)
-                GameText(clock(s.duration(now)), weight = FontWeight.Black)
+                GameText(clock(s.duration(now)), weight = FontWeight.Black, modifier = Modifier.align(Alignment.CenterVertically))
                 if (!s.isRunning) {
                     val isArmed = armed == s.id
                     GameButton(
@@ -229,14 +240,14 @@ private fun FreeTimerPanel() {
     val onColor = if (t == null) GameColors.White else GameColors.Ink
 
     GameCard(Modifier.fillMaxWidth(), background = if (t == null) GameColors.Grape else GameColors.Mint) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GameChip("Free timer", GameColors.White)
             GameChip("No quest · no XP", GameColors.Ink, GameColors.White)
         }
         GameText(if (finished) "Time's up!" else if (t == null) "How long?" else "Just a timer", size = 30.sp, color = onColor, display = true)
-        GameText(clock(remaining), size = 104.sp, color = onColor, display = true)
+        GameText(clock(remaining), size = bigClock, color = onColor, display = true)
         if (t == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FreeTimer.QUICK_PICKS_MINUTES.forEach { m ->
                     val on = m == minutes
                     GameButton("$m min", { minutes = m }, background = if (on) GameColors.Sun else GameColors.White, tilt = if (on) -3f else 0f)
