@@ -2,7 +2,7 @@
 springBoot = "4.2.0"
 activity = "1.13.0"
 agp = "9.5.1"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 compose = "1.12.2"
 sqldelight = "2.4.1"
 kotlinxSerialization = "1.12.0"
