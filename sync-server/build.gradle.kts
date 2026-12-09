@@ -29,3 +29,6 @@ tasks.test {
     // The contract lives outside this module; changing a sample must rerun these tests.
     inputs.dir("../sync-contract").withPropertyName("syncContract")
 }
+tasks.bootJar {
+    archiveFileName = "sync-server.jar"
+}
