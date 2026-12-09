@@ -342,4 +342,4 @@ private val PartStatus.label get() = when (this) {
 
 /** 600 → "10", 45 → "0.7": whole hours when exact, otherwise one decimal. */
 private fun hoursText(minutes: Long): String =
-    if (minutes % 60 == 0L) "${minutes / 6 / 10.0}".let { "${minutes / 60}" } else "${minutes / 6 / 10.0}"
+    if (minutes % 60 == 0L) "${minutes / 60}" else "${minutes / 6 / 10.0}"
